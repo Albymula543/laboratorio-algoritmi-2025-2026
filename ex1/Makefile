@@ -12,7 +12,8 @@ BIN_DIR = bin
 SOURCES = $(SRC_DIR)/utils.c \
           $(SRC_DIR)/selectionsort.c \
           $(SRC_DIR)/quicksort.c \
-          
+          $(SRC_DIR)/hybridsort.c
+
 # Object files
 OBJECTS = $(patsubst $(SRC_DIR)/%.c,$(OBJ_DIR)/%.o,$(SOURCES))
 
