@@ -14,7 +14,9 @@ SOURCES = $(SRC_DIR)/utils.c \
           $(SRC_DIR)/quicksort.c \
           $(SRC_DIR)/hybridsort.c \
 		  $(SRC_DIR)/comparators.c \	
-		  $(SRC_DIR)/record_io.c
+		  $(SRC_DIR)/record_io.c \
+		  $(SRC_DIR)/sort_records.c
+
 # Object files
 OBJECTS = $(patsubst $(SRC_DIR)/%.c,$(OBJ_DIR)/%.o,$(SOURCES))
 
