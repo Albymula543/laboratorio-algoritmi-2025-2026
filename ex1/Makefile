@@ -5,6 +5,7 @@ INCLUDES = -I include
 
 # Directories
 SRC_DIR = src
+INC_DIR = include
 OBJ_DIR = obj
 BIN_DIR = bin
 
@@ -20,10 +21,14 @@ SOURCES = $(SRC_DIR)/utils.c \
 # Object files
 OBJECTS = $(patsubst $(SRC_DIR)/%.c,$(OBJ_DIR)/%.o,$(SOURCES))
 
-# Default target
-all: directories $(OBJECTS)
-	@echo "✅ Compilazione completata con successo!"
+# Main executable
+MAIN_SRC = $(SRC_DIR)/main_ex1.c
+MAIN_OBJ = $(OBJ_DIR)/main_ex1.o
+MAIN_BIN = $(BIN_DIR)/main_ex1
 
+# Default target
+all: directories $(MAIN_BIN)
+	
 # Create directories
 directories:
 	@mkdir -p $(OBJ_DIR)
@@ -37,4 +42,7 @@ $(OBJ_DIR)/%.o: $(SRC_DIR)/%.c
 clean:
 	rm -rf $(OBJ_DIR) $(BIN_DIR)
 
-.PHONY: all clean directories
+run: $(MAIN_BIN)
+		./$(MAIN_BIN) records.bin output.bin 1 50; 
+	
+.PHONY: all clean directories run
