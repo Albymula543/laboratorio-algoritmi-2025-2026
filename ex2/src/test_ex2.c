@@ -172,6 +172,121 @@ void test_get_nonexistent(void) {
 }
 
 // ============================================================================
+// FUNZIONE HASH PER FORZARE COLLISIONI
+// ============================================================================
+
+/**
+ * Hash dummy che genera sempre collisioni.
+ */
+unsigned long hash_dummy_collision(const void* k) {
+    (void)k;
+    return 42; // Tutte le chiavi nello stesso bucket
+}
+
+// ============================================================================
+// TEST COLLISIONI (Gruppo 2)
+// ============================================================================
+
+void test_collision_two_keys(void) {
+    HashTable* t = hash_table_create(compare_int, hash_dummy_collision);
+    int k1=1, v1=10, k2=2, v2=20;
+    hash_table_put(t, &k1, &v1);
+    hash_table_put(t, &k2, &v2);
+    TEST_ASSERT_EQUAL_INT(2, hash_table_size(t));
+    TEST_ASSERT_EQUAL_INT(10, *(int*)hash_table_get(t, &k1));
+    TEST_ASSERT_EQUAL_INT(20, *(int*)hash_table_get(t, &k2));
+    hash_table_free(t);
+}
+
+void test_collision_remove_first(void) {
+    HashTable* t = hash_table_create(compare_int, hash_dummy_collision);
+    int k1=1, k2=2, v=0;
+    hash_table_put(t, &k1, &v);
+    hash_table_put(t, &k2, &v);
+    hash_table_remove(t, &k1);
+    TEST_ASSERT_FALSE(hash_table_contains_key(t, &k1));
+    TEST_ASSERT_TRUE(hash_table_contains_key(t, &k2));
+    hash_table_free(t);
+}
+
+void test_collision_update(void) {
+    HashTable* t = hash_table_create(compare_int, hash_dummy_collision);
+    int k1=1, v1=10, v1_new=99, k2=2, v2=20;
+    hash_table_put(t, &k1, &v1);
+    hash_table_put(t, &k2, &v2);
+    hash_table_put(t, &k1, &v1_new);
+    TEST_ASSERT_EQUAL_INT(99, *(int*)hash_table_get(t, &k1));
+    TEST_ASSERT_EQUAL_INT(20, *(int*)hash_table_get(t, &k2));
+    hash_table_free(t);
+}
+
+// ============================================================================
+// TEST KEYSET (Gruppo 3)
+// ============================================================================
+
+void test_keyset_empty(void) {
+    HashTable* t = hash_table_create(compare_int, hash_int);
+    void** keys = hash_table_keyset(t);
+    // Con size 0, keyset può ritornare NULL
+    if (keys) free(keys);
+    hash_table_free(t);
+}
+
+void test_keyset_single(void) {
+    HashTable* t = hash_table_create(compare_int, hash_int);
+    int k=10, v=1;
+    hash_table_put(t, &k, &v);
+    void** keys = hash_table_keyset(t);
+    TEST_ASSERT_NOT_NULL(keys);
+    TEST_ASSERT_EQUAL_INT(10, *(int*)keys[0]);
+    free(keys);
+    hash_table_free(t);
+}
+
+void test_keyset_multiple(void) {
+    HashTable* t = hash_table_create(compare_int, hash_int);
+    int k1=1, k2=2, k3=3, v=0;
+    hash_table_put(t, &k1, &v);
+    hash_table_put(t, &k2, &v);
+    hash_table_put(t, &k3, &v);
+    void** keys = hash_table_keyset(t);
+    TEST_ASSERT_NOT_NULL(keys);
+    // Somma deve essere 6
+    int sum = *(int*)keys[0] + *(int*)keys[1] + *(int*)keys[2];
+    TEST_ASSERT_EQUAL_INT(6, sum);
+    free(keys);
+    hash_table_free(t);
+}
+
+// ============================================================================
+// TEST STRINGHE (Gruppo 4)
+// ============================================================================
+
+void test_string_simple(void) {
+    HashTable* t = hash_table_create(compare_string, hash_string);
+    char* k = "hello";
+    int v = 1;
+    hash_table_put(t, k, &v);
+    TEST_ASSERT_TRUE(hash_table_contains_key(t, k));
+    TEST_ASSERT_EQUAL_INT(1, *(int*)hash_table_get(t, k));
+    hash_table_free(t);
+}
+
+void test_string_multiple(void) {
+    HashTable* t = hash_table_create(compare_string, hash_string);
+    char* k1 = "foo";
+    char* k2 = "bar";
+    int v1 = 10, v2 = 20;
+    hash_table_put(t, k1, &v1);
+    hash_table_put(t, k2, &v2);
+    TEST_ASSERT_EQUAL_INT(2, hash_table_size(t));
+    TEST_ASSERT_EQUAL_INT(10, *(int*)hash_table_get(t, k1));
+    TEST_ASSERT_EQUAL_INT(20, *(int*)hash_table_get(t, k2));
+    hash_table_free(t);
+}
+
+
+// ============================================================================
 // MAIN
 // ============================================================================
 
@@ -187,6 +302,20 @@ int main(void) {
     RUN_TEST(test_negative_key);
     RUN_TEST(test_multiple_inserts);
     RUN_TEST(test_get_nonexistent);
+
+    // Test collisioni
+    RUN_TEST(test_collision_two_keys);
+    RUN_TEST(test_collision_remove_first);
+    RUN_TEST(test_collision_update);
+    
+    // Test keyset
+    RUN_TEST(test_keyset_empty);
+    RUN_TEST(test_keyset_single);
+    RUN_TEST(test_keyset_multiple);
+    
+    // Test stringhe
+    RUN_TEST(test_string_simple);
+    RUN_TEST(test_string_multiple);
     
     return UNITY_END();
 }
