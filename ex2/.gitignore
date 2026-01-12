@@ -1,0 +1,29 @@
+# Build artifacts
+*.o
+*.so
+*.a
+
+# Executables
+*.exe
+main_ex2
+test_ex2
+
+# Directories
+bin/
+build/
+
+# Data files
+*.txt
+*.csv
+data/
+
+# Editor files
+*.swp
+*.swo
+*~
+.vscode/
+.idea/
+
+# OS files
+.DS_Store
+Thumbs.db
