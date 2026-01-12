@@ -201,19 +201,55 @@ void hash_table_remove(HashTable* table, const void* key) {
 }
 
 
+/**
+ * Ritorna il numero di elementi nella tabella.
+ */
 int hash_table_size(const HashTable* table) {
-    // TODO: To be implemented
-    (void)table;
-    return 0;
+    return table ? (int)table->size : 0;
 }
 
+/**
+ * Ritorna un array con tutte le chiavi.
+ */
 void** hash_table_keyset(const HashTable* table) {
-    // TODO: To be implemented
-    (void)table;
-    return NULL;
+    if (!table || table->size == 0) {
+        return NULL;
+    }
+
+    void** keys = (void**)malloc(table->size * sizeof(void*));
+    if (!keys) {
+        return NULL;
+    }
+
+    size_t k = 0;
+    for (size_t i = 0; i < table->capacity; i++) {
+        Node* current = table->buckets[i];
+        while (current) {
+            keys[k++] = current->key;
+            current = current->next;
+        }
+    }
+
+    return keys;
 }
 
+/**
+ * Libera tutta la memoria della hash table.
+ */
 void hash_table_free(HashTable* table) {
-    // TODO: To be implemented
-    (void)table;
+    if (!table) {
+        return;
+    }
+
+    for (size_t i = 0; i < table->capacity; i++) {
+        Node* current = table->buckets[i];
+        while (current) {
+            Node* next = current->next;
+            free(current);
+            current = next;
+        }
+    }
+
+    free(table->buckets);
+    free(table);
 }
