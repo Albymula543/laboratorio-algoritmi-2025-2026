@@ -1,0 +1,192 @@
+#include "unity.h"
+#include "hash_table.h"
+#include <stdlib.h>
+#include <string.h>
+#include <limits.h>
+
+// ============================================================================
+// FUNZIONI HELPER PER I TEST
+// ============================================================================
+
+/**
+ * Confronta due interi.
+ */
+int compare_int(const void* a, const void* b) {
+    int ia = *(const int*)a;
+    int ib = *(const int*)b;
+    return ia - ib;
+}
+
+/**
+ * Hash semplice per interi.
+ */
+unsigned long hash_int(const void* k) {
+    return (unsigned long)(*(const int*)k);
+}
+
+/**
+ * Confronta due stringhe.
+ */
+int compare_string(const void* a, const void* b) {
+    return strcmp((const char*)a, (const char*)b);
+}
+
+/**
+ * Hash djb2 per stringhe.
+ */
+unsigned long hash_string(const void* k) {
+    unsigned long hash = 5381;
+    int c;
+    const char* str = (const char*)k;
+    while ((c = *str++))
+        hash = ((hash << 5) + hash) + c;
+    return hash;
+}
+
+// ============================================================================
+// SETUP E TEARDOWN
+// ============================================================================
+
+void setUp(void) {
+    // Eseguito prima di ogni test
+}
+
+void tearDown(void) {
+    // Eseguito dopo ogni test
+}
+
+// ============================================================================
+// TEST BASE (Gruppo 0)
+// ============================================================================
+
+/**
+ * Test 1: Creazione hash table.
+ */
+void test_create_hash_table(void) {
+    HashTable* table = hash_table_create(compare_int, hash_int);
+    TEST_ASSERT_NOT_NULL_MESSAGE(table, "La tabella non dovrebbe essere NULL");
+    TEST_ASSERT_EQUAL_INT_MESSAGE(0, hash_table_size(table), "Dimensione iniziale deve essere 0");
+    hash_table_free(table);
+}
+
+/**
+ * Test 2: Inserimento e recupero base.
+ */
+void test_put_and_get(void) {
+    HashTable* table = hash_table_create(compare_int, hash_int);
+    int key = 42;
+    int value = 100;
+    
+    hash_table_put(table, &key, &value);
+    TEST_ASSERT_EQUAL_INT(1, hash_table_size(table));
+    TEST_ASSERT_TRUE(hash_table_contains_key(table, &key));
+    
+    int* retrieved_val = (int*)hash_table_get(table, &key);
+    TEST_ASSERT_NOT_NULL(retrieved_val);
+    TEST_ASSERT_EQUAL_INT(100, *retrieved_val);
+    
+    hash_table_free(table);
+}
+
+/**
+ * Test 3: Aggiornamento valore esistente.
+ */
+void test_update_value(void) {
+    HashTable* table = hash_table_create(compare_int, hash_int);
+    int key = 10;
+    int val1 = 100;
+    int val2 = 999;
+    
+    hash_table_put(table, &key, &val1);
+    hash_table_put(table, &key, &val2);
+    
+    TEST_ASSERT_EQUAL_INT(1, hash_table_size(table));
+    int* retrieved = (int*)hash_table_get(table, &key);
+    TEST_ASSERT_EQUAL_INT(999, *retrieved);
+    
+    hash_table_free(table);
+}
+
+/**
+ * Test 4: Rimozione elemento.
+ */
+void test_remove(void) {
+    HashTable* table = hash_table_create(compare_int, hash_int);
+    int key = 5;
+    int val = 50;
+    
+    hash_table_put(table, &key, &val);
+    hash_table_remove(table, &key);
+    
+    TEST_ASSERT_EQUAL_INT(0, hash_table_size(table));
+    TEST_ASSERT_FALSE(hash_table_contains_key(table, &key));
+    TEST_ASSERT_NULL(hash_table_get(table, &key));
+    
+    hash_table_free(table);
+}
+
+/**
+ * Test 5: Chiave zero.
+ */
+void test_zero_key(void) {
+    HashTable* t = hash_table_create(compare_int, hash_int);
+    int k = 0, v = 1;
+    hash_table_put(t, &k, &v);
+    TEST_ASSERT_TRUE(hash_table_contains_key(t, &k));
+    TEST_ASSERT_EQUAL_INT(1, *(int*)hash_table_get(t, &k));
+    hash_table_free(t);
+}
+
+/**
+ * Test 6: Chiave negativa.
+ */
+void test_negative_key(void) {
+    HashTable* t = hash_table_create(compare_int, hash_int);
+    int k = -5, v = 2;
+    hash_table_put(t, &k, &v);
+    TEST_ASSERT_TRUE(hash_table_contains_key(t, &k));
+    hash_table_free(t);
+}
+
+/**
+ * Test 7: Multipli inserimenti.
+ */
+void test_multiple_inserts(void) {
+    HashTable* t = hash_table_create(compare_int, hash_int);
+    int k1=1, v1=10, k2=2, v2=20, k3=3, v3=30;
+    hash_table_put(t, &k1, &v1);
+    hash_table_put(t, &k2, &v2);
+    hash_table_put(t, &k3, &v3);
+    TEST_ASSERT_EQUAL_INT(3, hash_table_size(t));
+    hash_table_free(t);
+}
+
+/**
+ * Test 8: Get su chiave inesistente.
+ */
+void test_get_nonexistent(void) {
+    HashTable* t = hash_table_create(compare_int, hash_int);
+    int k = 999;
+    TEST_ASSERT_NULL(hash_table_get(t, &k));
+    hash_table_free(t);
+}
+
+// ============================================================================
+// MAIN
+// ============================================================================
+
+int main(void) {
+    UNITY_BEGIN();
+    
+    // Test base
+    RUN_TEST(test_create_hash_table);
+    RUN_TEST(test_put_and_get);
+    RUN_TEST(test_update_value);
+    RUN_TEST(test_remove);
+    RUN_TEST(test_zero_key);
+    RUN_TEST(test_negative_key);
+    RUN_TEST(test_multiple_inserts);
+    RUN_TEST(test_get_nonexistent);
+    
+    return UNITY_END();
+}
