@@ -220,6 +220,132 @@ void test_collision_update(void) {
     hash_table_free(t);
 }
 
+/**
+ * Test: Tre chiavi con lo stesso hash.
+ */
+void test_collision_three_keys(void) {
+    HashTable* t = hash_table_create(compare_int, hash_dummy_collision);
+    int k1 = 1, k2 = 2, k3 = 3;
+    int v = 0;
+    
+    hash_table_put(t, &k1, &v);
+    hash_table_put(t, &k2, &v);
+    hash_table_put(t, &k3, &v);
+    
+    TEST_ASSERT_EQUAL_INT(3, hash_table_size(t));
+    hash_table_free(t);
+}
+
+/**
+ * Test: Rimozione del secondo elemento in collisione.
+ */
+void test_collision_remove_second(void) {
+    HashTable* t = hash_table_create(compare_int, hash_dummy_collision);
+    int k1 = 1, k2 = 2;
+    int v = 0;
+    
+    hash_table_put(t, &k1, &v);
+    hash_table_put(t, &k2, &v);
+    hash_table_remove(t, &k2);
+    
+    TEST_ASSERT_TRUE(hash_table_contains_key(t, &k1));
+    TEST_ASSERT_FALSE(hash_table_contains_key(t, &k2));
+    
+    hash_table_free(t);
+}
+
+/**
+ * Test: Contains su tutti gli elementi in collisione.
+ */
+void test_collision_contains_all(void) {
+    HashTable* t = hash_table_create(compare_int, hash_dummy_collision);
+    int k1 = 1, k2 = 2, k3 = 3;
+    int v = 0;
+    
+    hash_table_put(t, &k1, &v);
+    hash_table_put(t, &k2, &v);
+    hash_table_put(t, &k3, &v);
+    
+    TEST_ASSERT_TRUE(hash_table_contains_key(t, &k1));
+    TEST_ASSERT_TRUE(hash_table_contains_key(t, &k2));
+    TEST_ASSERT_TRUE(hash_table_contains_key(t, &k3));
+    
+    hash_table_free(t);
+}
+
+/**
+ * Test: Rimozione di tutti gli elementi in collisione.
+ */
+void test_collision_remove_all(void) {
+    HashTable* t = hash_table_create(compare_int, hash_dummy_collision);
+    int k1 = 1, k2 = 2;
+    int v = 0;
+    
+    hash_table_put(t, &k1, &v);
+    hash_table_put(t, &k2, &v);
+    hash_table_remove(t, &k1);
+    hash_table_remove(t, &k2);
+    
+    TEST_ASSERT_EQUAL_INT(0, hash_table_size(t));
+    hash_table_free(t);
+}
+
+/**
+ * Test: Operazioni miste in collisione.
+ */
+void test_collision_mixed_ops(void) {
+    HashTable* t = hash_table_create(compare_int, hash_dummy_collision);
+    int k1 = 1, k2 = 2, k3 = 3;
+    int v = 0;
+    
+    hash_table_put(t, &k1, &v);
+    hash_table_put(t, &k2, &v);
+    hash_table_remove(t, &k1);
+    hash_table_put(t, &k3, &v);
+    
+    TEST_ASSERT_EQUAL_INT(2, hash_table_size(t));
+    TEST_ASSERT_FALSE(hash_table_contains_key(t, &k1));
+    TEST_ASSERT_TRUE(hash_table_contains_key(t, &k3));
+    
+    hash_table_free(t);
+}
+
+/**
+ * Test: Update e rimozione in collisione.
+ */
+void test_collision_update_remove(void) {
+    HashTable* t = hash_table_create(compare_int, hash_dummy_collision);
+    int k1 = 1, v1 = 10, v1_new = 20;
+    int k2 = 2, v2 = 30;
+    
+    hash_table_put(t, &k1, &v1);
+    hash_table_put(t, &k2, &v2);
+    hash_table_put(t, &k1, &v1_new);
+    hash_table_remove(t, &k2);
+    
+    TEST_ASSERT_EQUAL_INT(1, hash_table_size(t));
+    TEST_ASSERT_EQUAL_INT(20, *(int*)hash_table_get(t, &k1));
+    
+    hash_table_free(t);
+}
+
+/**
+ * Test: Recupero valori corretti in caso di collisione.
+ */
+void test_collision_get_correct_value(void) {
+    HashTable* t = hash_table_create(compare_int, hash_dummy_collision);
+    int k1 = 11, v1 = 111;
+    int k2 = 22, v2 = 222;
+    
+    hash_table_put(t, &k1, &v1);
+    hash_table_put(t, &k2, &v2);
+    
+    TEST_ASSERT_EQUAL_INT(111, *(int*)hash_table_get(t, &k1));
+    TEST_ASSERT_EQUAL_INT(222, *(int*)hash_table_get(t, &k2));
+    
+    hash_table_free(t);
+}
+
 // ============================================================================
 // TEST KEYSET (Gruppo 3)
 // ============================================================================
@@ -307,7 +433,14 @@ int main(void) {
     RUN_TEST(test_collision_two_keys);
     RUN_TEST(test_collision_remove_first);
     RUN_TEST(test_collision_update);
-    
+    RUN_TEST(test_collision_three_keys);
+    RUN_TEST(test_collision_remove_second);
+    RUN_TEST(test_collision_contains_all);
+    RUN_TEST(test_collision_remove_all);
+    RUN_TEST(test_collision_mixed_ops);
+    RUN_TEST(test_collision_update_remove);
+    RUN_TEST(test_collision_get_correct_value);
+
     // Test keyset
     RUN_TEST(test_keyset_empty);
     RUN_TEST(test_keyset_single);
