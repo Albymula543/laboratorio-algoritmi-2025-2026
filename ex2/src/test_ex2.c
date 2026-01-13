@@ -384,6 +384,68 @@ void test_keyset_multiple(void) {
     hash_table_free(t);
 }
 
+/**
+ * Test: Keyset dopo rimozione.
+ */
+void test_keyset_after_remove(void) {
+    HashTable* t = hash_table_create(compare_int, hash_int);
+    int k1 = 1, k2 = 2;
+    int v = 0;
+    
+    hash_table_put(t, &k1, &v);
+    hash_table_put(t, &k2, &v);
+    hash_table_remove(t, &k1);
+    
+    void** keys = hash_table_keyset(t);
+    TEST_ASSERT_NOT_NULL(keys);
+    TEST_ASSERT_EQUAL_INT(2, *(int*)keys[0]);
+    
+    free(keys);
+    hash_table_free(t);
+}
+
+/**
+ * Test: Keyset dopo update.
+ */
+void test_keyset_after_update(void) {
+    HashTable* t = hash_table_create(compare_int, hash_int);
+    int k = 1, v1 = 10, v2 = 20;
+    
+    hash_table_put(t, &k, &v1);
+    hash_table_put(t, &k, &v2);
+    
+    void** keys = hash_table_keyset(t);
+    TEST_ASSERT_NOT_NULL(keys);
+    TEST_ASSERT_EQUAL_INT(1, *(int*)keys[0]);
+    
+    free(keys);
+    hash_table_free(t);
+}
+
+/**
+ * Test: Verifica ordine keyset (somma per indipendenza dall'ordine).
+ */
+void test_keyset_check_content(void) {
+    HashTable* t = hash_table_create(compare_int, hash_int);
+    int k1 = 100, k2 = 200, k3 = 300;
+    int v = 0;
+    
+    hash_table_put(t, &k1, &v);
+    hash_table_put(t, &k2, &v);
+    hash_table_put(t, &k3, &v);
+    
+    void** keys = hash_table_keyset(t);
+    TEST_ASSERT_NOT_NULL(keys);
+    
+    // Somma deve essere 600 indipendentemente dall'ordine
+    int sum = *(int*)keys[0] + *(int*)keys[1] + *(int*)keys[2];
+    TEST_ASSERT_EQUAL_INT(600, sum);
+    
+    free(keys);
+    hash_table_free(t);
+}
+
+
 // ============================================================================
 // TEST STRINGHE (Gruppo 4)
 // ============================================================================
@@ -409,6 +471,289 @@ void test_string_multiple(void) {
     TEST_ASSERT_EQUAL_INT(10, *(int*)hash_table_get(t, k1));
     TEST_ASSERT_EQUAL_INT(20, *(int*)hash_table_get(t, k2));
     hash_table_free(t);
+}
+
+/**
+ * Test: Stringa vuota.
+ */
+void test_string_empty(void) {
+    HashTable* t = hash_table_create(compare_string, hash_string);
+    char* k = "";
+    int v = 1;
+    
+    hash_table_put(t, k, &v);
+    TEST_ASSERT_TRUE(hash_table_contains_key(t, k));
+    
+    hash_table_free(t);
+}
+
+/**
+ * Test: Stringa lunga.
+ */
+void test_string_long(void) {
+    HashTable* t = hash_table_create(compare_string, hash_string);
+    char* k = "supercalifragilisticexpialidocious";
+    int v = 1;
+    
+    hash_table_put(t, k, &v);
+    TEST_ASSERT_TRUE(hash_table_contains_key(t, k));
+    
+    hash_table_free(t);
+}
+
+/**
+ * Test: Caratteri speciali.
+ */
+void test_string_special_chars(void) {
+    HashTable* t = hash_table_create(compare_string, hash_string);
+    char* k = "!@#$%^&*()";
+    int v = 1;
+    
+    hash_table_put(t, k, &v);
+    TEST_ASSERT_TRUE(hash_table_contains_key(t, k));
+    
+    hash_table_free(t);
+}
+
+/**
+ * Test: Update stringa.
+ */
+void test_string_update(void) {
+    HashTable* t = hash_table_create(compare_string, hash_string);
+    char* k = "key";
+    int v1 = 1, v2 = 2;
+    
+    hash_table_put(t, k, &v1);
+    hash_table_put(t, k, &v2);
+    
+    TEST_ASSERT_EQUAL_INT(2, *(int*)hash_table_get(t, k));
+    
+    hash_table_free(t);
+}
+
+/**
+ * Test: Case sensitive (maiuscole/minuscole).
+ */
+void test_string_case_sensitive(void) {
+    HashTable* t = hash_table_create(compare_string, hash_string);
+    char* k1 = "Key";
+    char* k2 = "key";
+    int v1 = 1, v2 = 2;
+    
+    hash_table_put(t, k1, &v1);
+    hash_table_put(t, k2, &v2);
+    
+    TEST_ASSERT_EQUAL_INT(2, hash_table_size(t));
+    
+    hash_table_free(t);
+}
+
+/**
+ * Test: Rimozione stringa.
+ */
+void test_string_remove(void) {
+    HashTable* t = hash_table_create(compare_string, hash_string);
+    char* k = "deleteme";
+    int v = 1;
+    
+    hash_table_put(t, k, &v);
+    hash_table_remove(t, k);
+    
+    TEST_ASSERT_FALSE(hash_table_contains_key(t, k));
+    
+    hash_table_free(t);
+}
+
+/**
+ * Test: Get su stringa non presente.
+ */
+void test_string_not_found(void) {
+    HashTable* t = hash_table_create(compare_string, hash_string);
+    char* k = "ghost";
+    
+    TEST_ASSERT_NULL(hash_table_get(t, k));
+    
+    hash_table_free(t);
+}
+
+/**
+ * Test: Collisione stringhe con hash dummy.
+ */
+void test_string_collision_dummy(void) {
+    HashTable* t = hash_table_create(compare_string, hash_dummy_collision);
+    char* k1 = "A";
+    char* k2 = "B";
+    int v1 = 1, v2 = 2;
+    
+    hash_table_put(t, k1, &v1);
+    hash_table_put(t, k2, &v2);
+    
+    TEST_ASSERT_EQUAL_INT(2, hash_table_size(t));
+    TEST_ASSERT_EQUAL_INT(1, *(int*)hash_table_get(t, k1));
+    TEST_ASSERT_EQUAL_INT(2, *(int*)hash_table_get(t, k2));
+    
+    hash_table_free(t);
+}
+
+// ============================================================================
+// TEST STRESS (Gruppo 5)
+// ============================================================================
+
+/**
+ * Test: 100 inserimenti.
+ */
+void test_stress_100_inserts(void) {
+    HashTable* t = hash_table_create(compare_int, hash_int);
+    int keys[100];
+    int val = 0;
+    
+    for (int i = 0; i < 100; i++) {
+        keys[i] = i;
+        hash_table_put(t, &keys[i], &val);
+    }
+    
+    TEST_ASSERT_EQUAL_INT(100, hash_table_size(t));
+    
+    hash_table_free(t);
+}
+
+/**
+ * Test: 100 inserimenti e rimozioni.
+ */
+void test_stress_100_removes(void) {
+    HashTable* t = hash_table_create(compare_int, hash_int);
+    int keys[100];
+    int val = 0;
+    
+    for (int i = 0; i < 100; i++) {
+        keys[i] = i;
+        hash_table_put(t, &keys[i], &val);
+    }
+    
+    for (int i = 0; i < 100; i++) {
+        hash_table_remove(t, &keys[i]);
+    }
+    
+    TEST_ASSERT_EQUAL_INT(0, hash_table_size(t));
+    
+    hash_table_free(t);
+}
+
+/**
+ * Test: Ri-inserimento ciclico.
+ */
+void test_stress_reinsert_cycle(void) {
+    HashTable* t = hash_table_create(compare_int, hash_int);
+    int k = 1, v = 0;
+    
+    for (int i = 0; i < 100; i++) {
+        hash_table_put(t, &k, &v);
+        hash_table_remove(t, &k);
+    }
+    
+    TEST_ASSERT_EQUAL_INT(0, hash_table_size(t));
+    
+    hash_table_free(t);
+}
+
+/**
+ * Test: Inserimento/rimozione alternati.
+ */
+void test_stress_alternating(void) {
+    HashTable* t = hash_table_create(compare_int, hash_int);
+    int k1 = 1, k2 = 2, v = 0;
+    
+    for (int i = 0; i < 50; i++) {
+        hash_table_put(t, &k1, &v);
+        hash_table_put(t, &k2, &v);
+        hash_table_remove(t, &k1);
+    }
+    
+    TEST_ASSERT_EQUAL_INT(1, hash_table_size(t)); // k2 rimane
+    TEST_ASSERT_TRUE(hash_table_contains_key(t, &k2));
+    
+    hash_table_free(t);
+}
+
+/**
+ * Test: Molti update sulla stessa chiave.
+ */
+void test_stress_many_updates(void) {
+    HashTable* t = hash_table_create(compare_int, hash_int);
+    int k = 1, v = 0;
+    
+    for (int i = 0; i < 100; i++) {
+        v = i;
+        hash_table_put(t, &k, &v);
+    }
+    
+    TEST_ASSERT_EQUAL_INT(1, hash_table_size(t));
+    TEST_ASSERT_EQUAL_INT(99, *(int*)hash_table_get(t, &k));
+    
+    hash_table_free(t);
+}
+
+// ============================================================================
+// TEST EDGE CASES (Gruppo 6)
+// ============================================================================
+
+/**
+ * Test: Get da tabella vuota.
+ */
+void test_empty_get(void) {
+    HashTable* t = hash_table_create(compare_int, hash_int);
+    int k = 1;
+    
+    TEST_ASSERT_NULL(hash_table_get(t, &k));
+    
+    hash_table_free(t);
+}
+
+/**
+ * Test: Remove da tabella vuota.
+ */
+void test_empty_remove(void) {
+    HashTable* t = hash_table_create(compare_int, hash_int);
+    int k = 1;
+    
+    hash_table_remove(t, &k); // Non deve crashare
+    TEST_ASSERT_EQUAL_INT(0, hash_table_size(t));
+    
+    hash_table_free(t);
+}
+
+/**
+ * Test: Contains su tabella vuota.
+ */
+void test_empty_contains(void) {
+    HashTable* t = hash_table_create(compare_int, hash_int);
+    int k = 1;
+    
+    TEST_ASSERT_FALSE(hash_table_contains_key(t, &k));
+    
+    hash_table_free(t);
+}
+
+/**
+ * Test: Size di tabella vuota.
+ */
+void test_empty_size(void) {
+    HashTable* t = hash_table_create(compare_int, hash_int);
+    
+    TEST_ASSERT_EQUAL_INT(0, hash_table_size(t));
+    
+    hash_table_free(t);
+}
+
+/**
+ * Test: Creazione e distruzione rapida (memory leak check).
+ */
+void test_rapid_create_free(void) {
+    for (int i = 0; i < 10; i++) {
+        HashTable* t = hash_table_create(compare_int, hash_int);
+        TEST_ASSERT_NOT_NULL(t);
+        hash_table_free(t);
+    }
 }
 
 
@@ -445,10 +790,35 @@ int main(void) {
     RUN_TEST(test_keyset_empty);
     RUN_TEST(test_keyset_single);
     RUN_TEST(test_keyset_multiple);
+    RUN_TEST(test_keyset_after_remove);
+    RUN_TEST(test_keyset_after_update);
+    RUN_TEST(test_keyset_check_content);
     
     // Test stringhe
     RUN_TEST(test_string_simple);
     RUN_TEST(test_string_multiple);
+    RUN_TEST(test_string_empty);                    
+    RUN_TEST(test_string_long);                   
+    RUN_TEST(test_string_special_chars);            
+    RUN_TEST(test_string_update);                
+    RUN_TEST(test_string_case_sensitive);           
+    RUN_TEST(test_string_remove);             
+    RUN_TEST(test_string_not_found);                
+    RUN_TEST(test_string_collision_dummy);
+
+    // Test stress 
+    RUN_TEST(test_stress_100_inserts);              
+    RUN_TEST(test_stress_100_removes);             
+    RUN_TEST(test_stress_reinsert_cycle);          
+    RUN_TEST(test_stress_alternating);            
+    RUN_TEST(test_stress_many_updates);        
+    
+    // Test edge case
+    RUN_TEST(test_empty_get);                       
+    RUN_TEST(test_empty_remove);               
+    RUN_TEST(test_empty_contains);                 
+    RUN_TEST(test_empty_size);                    
+    RUN_TEST(test_rapid_create_free); 
     
     return UNITY_END();
 }
