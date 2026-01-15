@@ -2,6 +2,7 @@
 #define PRIORITY_QUEUE_H
 
 #include <stddef.h>
+#include "hash_table.h"
 
 /**
  * @brief Opaque structure for the Priority Queue.
