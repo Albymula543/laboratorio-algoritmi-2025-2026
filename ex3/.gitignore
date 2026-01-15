@@ -1,6 +1,20 @@
+# Compiled files
 bin/
 obj/
 *.o
 *.out
-tasks.csv
-output.csv
+*.so
+
+# Data files (should not be committed)
+data/tasks.csv
+data/output.csv
+*.csv
+
+# Editor files
+.vscode/
+.idea/
+*.swp
+*~
+
+# macOS
+.DS_Store
