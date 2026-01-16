@@ -34,6 +34,85 @@ struct PriorityQueue {
 };
 
 /**
+ * @brief Helper function to update element position in HashMap.
+ * 
+ * The HashMap stores element -> int* (pointer to index).
+ * This function updates or creates the mapping.
+ * 
+ * @param map The HashMap.
+ * @param key The element (void* pointer).
+ * @param index The new position in the heap array.
+ */
+static void map_update_index(HashTable* map, void* key, int index) {
+    // Cerca se l'elemento è già nella map
+    int* idx_ptr = (int*)hash_table_get(map, key);
+    
+    if (idx_ptr) {
+        // Elemento già presente, aggiorna solo il valore
+        *idx_ptr = index;
+    } else {
+        // Elemento nuovo, alloca memoria per l'indice
+        idx_ptr = (int*)malloc(sizeof(int));
+        if (idx_ptr) {
+            *idx_ptr = index;
+            hash_table_put(map, key, idx_ptr);
+        }
+    }
+}
+
+/**
+ * @brief Swaps two elements in the heap and updates their indices in the map.
+ * 
+ * This is a crucial operation that maintains consistency between
+ * the heap array and the HashMap.
+ * 
+ * @param pq The Priority Queue.
+ * @param index_a First index.
+ * @param index_b Second index.
+ */
+static void pq_swap(PriorityQueue* pq, int index_a, int index_b) {
+    // Scambio fisico nel vettore heap
+    void* temp = pq->heap[index_a];
+    pq->heap[index_a] = pq->heap[index_b];
+    pq->heap[index_b] = temp;
+    
+    // Aggiorna le posizioni nella mappa
+    // Elemento che era in A ora è in B
+    map_update_index(pq->map, pq->heap[index_a], index_a);
+    // Elemento che era in B ora è in A
+    map_update_index(pq->map, pq->heap[index_b], index_b);
+}
+
+/**
+ * @brief Restores heap property by moving element up (bubble-up).
+ * 
+ * Used after inserting a new element at the end of the heap.
+ * Time complexity: O(log_3 n)
+ * 
+ * @param pq The Priority Queue.
+ * @param index Starting position of the element to bubble up.
+ */
+static void bubble_up(PriorityQueue* pq, int index) {
+    // Continua finché non raggiungi la radice
+    while (index > 0) {
+        // Calcola l'indice del padre in un heap ternario
+        int parent = (index - 1) / 3;
+        
+        // Confronta priorità: se figlio > padre, viola proprietà heap
+        if (pq->compare(pq->heap[index], pq->heap[parent]) > 0) {
+            // Scambia figlio con padre
+            pq_swap(pq, index, parent);
+            // Continua dal padre
+            index = parent;
+        } else {
+            // Proprietà heap rispettata, esci
+            break;
+        }
+    }
+}
+
+
+/**
  * @brief Creates a new empty Priority Queue.
  * 
  * Complexity: O(1)
@@ -88,6 +167,75 @@ PriorityQueue* priority_queue_create(int (*f1)(const void*, const void*),
     
     return pq;
 }
+
+/**
+ * @brief Inserts an element into the priority queue.
+ * 
+ * Time complexity: O(log_3 n) amortized
+ * - O(1) if no resize needed and element stays at bottom
+ * - O(log_3 n) for bubble-up in worst case
+ * - O(n) if resize needed (amortized to O(1))
+ * 
+ * The function:
+ * 1. Checks if element already exists (no duplicates allowed)
+ * 2. Resizes heap array if necessary (doubles capacity)
+ * 3. Inserts element at end of heap
+ * 4. Updates HashMap with element position
+ * 5. Restores heap property via bubble-up
+ * 
+ * @param pq Pointer to the Priority Queue.
+ * @param data Element to insert (void* pointer).
+ * @return 1 on success, 0 on failure:
+ *         - pq is NULL
+ *         - data is NULL
+ *         - element already exists
+ *         - memory allocation fails
+ */
+int priority_queue_push(PriorityQueue* pq, void* data) {
+    // Validazione parametri
+    if (!pq || !data) {
+        return 0;
+    }
+    
+    // Controlla se l'elemento è già presente (no duplicati)
+    if (hash_table_contains_key(pq->map, data)) {
+        // L'elemento esiste già, push fallisce
+        return 0;
+    }
+    
+    // Controlla se serve ridimensionare l'array
+    if (pq->size == pq->capacity) {
+        // Raddoppia la capacità
+        size_t new_capacity = pq->capacity * 2;
+        void** new_heap = (void**)realloc(pq->heap, new_capacity * sizeof(void*));
+        
+        if (!new_heap) {
+            // Realloc fallita, mantieni heap originale
+            fprintf(stderr, "Error: Failed to resize heap array\n");
+            return 0;
+        }
+        
+        // Aggiorna puntatori
+        pq->heap = new_heap;
+        pq->capacity = new_capacity;
+    }
+    
+    // Inserisci elemento alla fine dell'heap
+    int index = (int)pq->size;
+    pq->heap[index] = data;
+    
+    // Aggiorna HashMap: elemento -> indice
+    map_update_index(pq->map, data, index);
+    
+    // Incrementa size
+    pq->size++;
+    
+    // Ripristina proprietà heap tramite bubble-up
+    bubble_up(pq, index);
+    
+    return 1;
+}
+
 
 /**
  * @brief Frees all memory allocated by the Priority Queue.
