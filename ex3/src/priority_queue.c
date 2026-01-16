@@ -111,6 +111,58 @@ static void bubble_up(PriorityQueue* pq, int index) {
     }
 }
 
+/**
+ * @brief Restores heap property by moving element down (bubble-down).
+ * 
+ * Used after replacing root with last element during pop.
+ * At each step, finds the child with maximum priority among 3 children
+ * and swaps if necessary.
+ * 
+ * Time complexity: O(log_3 n)
+ * 
+ * @param pq The Priority Queue.
+ * @param index Starting position of the element to bubble down.
+ */
+static void bubble_down(PriorityQueue* pq, int index) {
+    int size = (int)pq->size;
+    
+    // Continua finché ci sono potenziali figli
+    while (1) {
+        // Calcola indici dei 3 figli in un heap ternario
+        int child1 = 3 * index + 1;
+        int child2 = 3 * index + 2;
+        int child3 = 3 * index + 3;
+        
+        // Trova il figlio con priorità massima
+        int largest = index;  // Inizialmente assume che il padre sia il massimo
+        
+        // Controlla figlio 1
+        if (child1 < size && pq->compare(pq->heap[child1], pq->heap[largest]) > 0) {
+            largest = child1;
+        }
+        
+        // Controlla figlio 2
+        if (child2 < size && pq->compare(pq->heap[child2], pq->heap[largest]) > 0) {
+            largest = child2;
+        }
+        
+        // Controlla figlio 3
+        if (child3 < size && pq->compare(pq->heap[child3], pq->heap[largest]) > 0) {
+            largest = child3;
+        }
+        
+        // Se il padre non è il massimo, scambia con il figlio maggiore
+        if (largest != index) {
+            pq_swap(pq, index, largest);
+            // Continua bubble-down dalla posizione del figlio
+            index = largest;
+        } else {
+            // Proprietà heap rispettata, esci
+            break;
+        }
+    }
+}
+
 
 /**
  * @brief Creates a new empty Priority Queue.
@@ -234,6 +286,84 @@ int priority_queue_push(PriorityQueue* pq, void* data) {
     bubble_up(pq, index);
     
     return 1;
+}
+
+/**
+ * @brief Returns the element with highest priority without removing it.
+ * 
+ * Time complexity: O(1)
+ * 
+ * In a max-heap, the root (index 0) always contains the element
+ * with the highest priority.
+ * 
+ * @param pq Pointer to the Priority Queue.
+ * @return Pointer to the top element, or NULL if:
+ *         - pq is NULL
+ *         - queue is empty
+ */
+void* priority_queue_top(const PriorityQueue* pq) {
+    // Validazione
+    if (!pq || pq->size == 0) {
+        return NULL;
+    }
+    
+    // La radice è sempre in posizione 0
+    return pq->heap[0];
+}
+
+/**
+ * @brief Removes the element with highest priority from the queue.
+ * 
+ * Time complexity: O(log_3 n)
+ * 
+ * Algorithm:
+ * 1. Save the root element
+ * 2. Remove root's index from HashMap and free the int*
+ * 3. Replace root with last element in heap
+ * 4. Update HashMap for the moved element
+ * 5. Decrease size
+ * 6. Restore heap property via bubble-down
+ * 
+ * @param pq Pointer to the Priority Queue.
+ */
+void priority_queue_pop(PriorityQueue* pq) {
+    // Validazione
+    if (!pq || pq->size == 0) {
+        return;  // Coda vuota, non fare nulla
+    }
+    
+    // Salva riferimento alla radice
+    void* root = pq->heap[0];
+    
+    // Recupera e libera l'int* associato alla radice nella map
+    int* root_idx = (int*)hash_table_get(pq->map, root);
+    if (root_idx) {
+        free(root_idx);  // Libera memoria allocata per l'indice
+    }
+    
+    // Rimuovi la radice dalla HashMap
+    hash_table_remove(pq->map, root);
+    
+    // Caso speciale: se c'è più di un elemento
+    if (pq->size > 1) {
+        // Prendi l'ultimo elemento
+        void* last = pq->heap[pq->size - 1];
+        
+        // Metti l'ultimo elemento in posizione 0 (radice)
+        pq->heap[0] = last;
+        
+        // Aggiorna la posizione dell'ultimo elemento nella map
+        map_update_index(pq->map, last, 0);
+        
+        // Riduci size
+        pq->size--;
+        
+        // Ripristina proprietà heap tramite bubble-down
+        bubble_down(pq, 0);
+    } else {
+        // Caso size == 1: semplicemente riduci size
+        pq->size--;
+    }
 }
 
 
