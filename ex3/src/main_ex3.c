@@ -38,6 +38,193 @@ typedef struct {
     int exec_start;  // Actual start time (computed by scheduler)
 } Task;
 
+/* ========== Task Comparison and Hash Functions ========== */
+
+/**
+ * @brief Compares two tasks for priority queue ordering.
+ * 
+ * Priority rules (in order):
+ * 1. Higher priority value → higher scheduling priority
+ * 2. If priority equal, earlier start time → higher scheduling priority
+ * 3. If priority and start equal, lower ID → higher scheduling priority
+ * 
+ * This implements a max-heap where the "maximum" task is:
+ * - Highest priority field
+ * - Or earliest start time (if priority equal)
+ * - Or lowest ID (if priority and start equal)
+ * 
+ * @param a Pointer to first Task.
+ * @param b Pointer to second Task.
+ * @return Positive if a has higher scheduling priority than b,
+ *         Negative if b has higher scheduling priority than a,
+ *         Zero if equal (should not happen with unique IDs).
+ * 
+ * Examples:
+ *   Task(priority=8, start=5, id=1) > Task(priority=5, start=3, id=2)
+ *   Task(priority=8, start=3, id=1) > Task(priority=8, start=5, id=2)
+ *   Task(priority=8, start=5, id=1) > Task(priority=8, start=5, id=2)
+ */
+int compare_task(const void* a, const void* b) {
+    const Task* t1 = (const Task*)a;
+    const Task* t2 = (const Task*)b;
+    
+    // Rule 1: Compare priority (higher is better)
+    if (t1->priority != t2->priority) {
+        return t1->priority - t2->priority;
+    }
+    
+    // Rule 2: If priority equal, compare start time (earlier is better)
+    // Note: We return t2 - t1 (inverted) because earlier start = higher priority
+    if (t1->start != t2->start) {
+        return t2->start - t1->start;
+    }
+    
+    // Rule 3: If priority and start equal, compare ID (lower is better)
+    // Note: We return t2 - t1 (inverted) because lower ID = higher priority
+    return t2->id - t1->id;
+}
+
+/**
+ * @brief Hash function for Task objects.
+ * 
+ * Uses the task ID as the hash value, since IDs are unique.
+ * This is simple, fast, and provides good distribution for typical workloads.
+ * 
+ * @param key Pointer to Task.
+ * @return Hash value (task ID cast to unsigned long).
+ */
+unsigned long hash_task(const void* key) {
+    const Task* task = (const Task*)key;
+    return (unsigned long)(task->id);
+}
+
+/* ========== Test Functions for Comparator ========== */
+
+/**
+ * @brief Tests the compare_task function with various scenarios.
+ * 
+ * This function verifies the correctness of the priority rules.
+ * Should be called before running the scheduler.
+ * 
+ * @return 1 if all tests pass, 0 otherwise.
+ */
+int test_compare_task(void) {
+    printf("Testing compare_task function...\n");
+    int passed = 1;
+    
+    // Test 1: Different priorities
+    Task t1 = {1, 0, 10, 8, -1};
+    Task t2 = {2, 0, 10, 5, -1};
+    if (compare_task(&t1, &t2) <= 0) {
+        printf("  FAIL: Task with priority 8 should beat priority 5\n");
+        passed = 0;
+    } else {
+        printf("  PASS: Priority comparison (8 > 5)\n");
+    }
+    
+    // Test 2: Same priority, different start times
+    Task t3 = {3, 3, 10, 8, -1};
+    Task t4 = {4, 10, 10, 8, -1};
+    if (compare_task(&t3, &t4) <= 0) {
+        printf("  FAIL: Task starting at 3 should beat task starting at 10\n");
+        passed = 0;
+    } else {
+        printf("  PASS: Start time comparison (3 < 10)\n");
+    }
+    
+    // Test 3: Same priority and start, different IDs
+    Task t5 = {5, 5, 10, 8, -1};
+    Task t6 = {6, 5, 10, 8, -1};
+    if (compare_task(&t5, &t6) <= 0) {
+        printf("  FAIL: Task with ID 5 should beat task with ID 6\n");
+        passed = 0;
+    } else {
+        printf("  PASS: ID comparison (5 < 6)\n");
+    }
+    
+    // Test 4: Reverse comparison symmetry
+    if (compare_task(&t1, &t2) != -compare_task(&t2, &t1)) {
+        printf("  FAIL: Comparison should be symmetric\n");
+        passed = 0;
+    } else {
+        printf("  PASS: Comparison symmetry\n");
+    }
+    
+    // Test 5: Complex scenario
+    Task t7 = {7, 5, 10, 9, -1};   // Highest priority
+    Task t8 = {8, 3, 10, 8, -1};   // Second (earlier start)
+    Task t9 = {9, 5, 10, 8, -1};   // Third (same as t8 but later start)
+    
+    if (compare_task(&t7, &t8) <= 0 || compare_task(&t7, &t9) <= 0) {
+        printf("  FAIL: Highest priority task should win\n");
+        passed = 0;
+    } else if (compare_task(&t8, &t9) <= 0) {
+        printf("  FAIL: Earlier start should win when priority equal\n");
+        passed = 0;
+    } else {
+        printf("  PASS: Complex priority scenario\n");
+    }
+    
+    if (passed) {
+        printf("All compare_task tests PASSED!\n\n");
+    } else {
+        printf("Some compare_task tests FAILED!\n\n");
+    }
+    
+    return passed;
+}
+
+/**
+ * @brief Tests the hash_task function.
+ * 
+ * @return 1 if tests pass, 0 otherwise.
+ */
+int test_hash_task(void) {
+    printf("Testing hash_task function...\n");
+    int passed = 1;
+    
+    Task t1 = {42, 0, 10, 5, -1};
+    Task t2 = {99, 5, 15, 8, -1};
+    Task t3 = {42, 10, 20, 3, -1};  // Same ID as t1
+    
+    unsigned long h1 = hash_task(&t1);
+    unsigned long h2 = hash_task(&t2);
+    unsigned long h3 = hash_task(&t3);
+    
+    // Test 1: Hash should equal ID
+    if (h1 != 42) {
+        printf("  FAIL: Hash of task ID 42 should be 42, got %lu\n", h1);
+        passed = 0;
+    } else {
+        printf("  PASS: Hash equals ID (42)\n");
+    }
+    
+    // Test 2: Different IDs should give different hashes
+    if (h1 == h2) {
+        printf("  FAIL: Different IDs should give different hashes\n");
+        passed = 0;
+    } else {
+        printf("  PASS: Different IDs → different hashes\n");
+    }
+    
+    // Test 3: Same ID should give same hash (deterministic)
+    if (h1 != h3) {
+        printf("  FAIL: Same ID should give same hash\n");
+        passed = 0;
+    } else {
+        printf("  PASS: Same ID → same hash (deterministic)\n");
+    }
+    
+    if (passed) {
+        printf("All hash_task tests PASSED!\n\n");
+    } else {
+        printf("Some hash_task tests FAILED!\n\n");
+    }
+    
+    return passed;
+}
+
+
 /* ========== CSV Reading Functions ========== */
 
 /**
@@ -221,6 +408,12 @@ int parse_arguments(int argc, char* argv[], const char** input_file, const char*
  * TODO: Implement scheduler simulation in next commits.
  */
 int main(int argc, char* argv[]) {
+    // Run self-tests on comparator and hash functions
+    if (!test_compare_task() || !test_hash_task()) {
+        fprintf(stderr, "ERROR: Self-tests failed. Aborting.\n");
+        return 1;
+    }
+    
     // Parse arguments
     const char* input_file;
     const char* output_file;
@@ -258,3 +451,4 @@ int main(int argc, char* argv[]) {
     
     return 0;
 }
+
