@@ -593,6 +593,360 @@ void test_mixed_operations(void) {
     priority_queue_free(pq);
 }
 
+/* ========== Test Cases: Edge Cases ========== */
+
+/**
+ * @brief Test: Push triggers dynamic resize.
+ */
+void test_push_triggers_resize(void) {
+    PriorityQueue* pq = priority_queue_create(compare_int, hash_int);
+    
+    // Initial capacity is typically 10
+    // Push 15 elements to trigger at least one resize
+    int vals[15];
+    for (int i = 0; i < 15; i++) {
+        vals[i] = i * 10;
+        int result = priority_queue_push(pq, &vals[i]);
+        TEST_ASSERT_EQUAL_INT(1, result);
+    }
+    
+    TEST_ASSERT_EQUAL_INT(15, priority_queue_size(pq));
+    
+    // All elements should still be present
+    for (int i = 0; i < 15; i++) {
+        TEST_ASSERT_EQUAL_INT(1, priority_queue_contains(pq, &vals[i]));
+    }
+    
+    // Verify heap property by popping all in order
+    int prev = 150;  // Larger than max element (140)
+    while (priority_queue_size(pq) > 0) {
+        int* top = (int*)priority_queue_top(pq);
+        TEST_ASSERT_TRUE(*top <= prev);
+        prev = *top;
+        priority_queue_pop(pq);
+    }
+    
+    priority_queue_free(pq);
+}
+
+/**
+ * @brief Test: Alternating push and pop operations.
+ */
+void test_alternating_push_pop(void) {
+    PriorityQueue* pq = priority_queue_create(compare_int, hash_int);
+    
+    int vals[] = {10, 20, 30, 40, 50};
+    
+    for (int i = 0; i < 5; i++) {
+        // Push element
+        priority_queue_push(pq, &vals[i]);
+        TEST_ASSERT_EQUAL_INT(1, priority_queue_size(pq));
+        
+        // Immediately pop it
+        priority_queue_pop(pq);
+        TEST_ASSERT_EQUAL_INT(0, priority_queue_size(pq));
+    }
+    
+    // Queue should be empty and functional
+    TEST_ASSERT_EQUAL_INT(0, priority_queue_size(pq));
+    TEST_ASSERT_NULL(priority_queue_top(pq));
+    
+    priority_queue_free(pq);
+}
+
+/**
+ * @brief Test: Push, remove all, then push again.
+ */
+void test_empty_and_refill(void) {
+    PriorityQueue* pq = priority_queue_create(compare_int, hash_int);
+    
+    int vals1[] = {10, 20, 30};
+    int vals2[] = {40, 50, 60};
+    
+    // First batch
+    for (int i = 0; i < 3; i++) {
+        priority_queue_push(pq, &vals1[i]);
+    }
+    TEST_ASSERT_EQUAL_INT(3, priority_queue_size(pq));
+    
+    // Remove all
+    for (int i = 0; i < 3; i++) {
+        priority_queue_remove(pq, &vals1[i]);
+    }
+    TEST_ASSERT_EQUAL_INT(0, priority_queue_size(pq));
+    
+    // Second batch
+    for (int i = 0; i < 3; i++) {
+        priority_queue_push(pq, &vals2[i]);
+    }
+    TEST_ASSERT_EQUAL_INT(3, priority_queue_size(pq));
+    
+    // Verify second batch works correctly
+    int* top = (int*)priority_queue_top(pq);
+    TEST_ASSERT_EQUAL_INT(60, *top);
+    
+    priority_queue_free(pq);
+}
+
+/**
+ * @brief Test: Remove all elements in reverse priority order.
+ */
+void test_remove_in_reverse_order(void) {
+    PriorityQueue* pq = priority_queue_create(compare_int, hash_int);
+    
+    int vals[] = {50, 40, 30, 20, 10};
+    int n = 5;
+    
+    // Push all
+    for (int i = 0; i < n; i++) {
+        priority_queue_push(pq, &vals[i]);
+    }
+    
+    // Remove in order: 10, 20, 30, 40, 50 (reverse priority)
+    for (int i = n - 1; i >= 0; i--) {
+        int result = priority_queue_remove(pq, &vals[i]);
+        TEST_ASSERT_EQUAL_INT(1, result);
+        
+        // Verify size decreases
+        TEST_ASSERT_EQUAL_INT(i, priority_queue_size(pq));
+        
+        // If not empty, verify top is correct
+        if (i > 0) {
+            int* top = (int*)priority_queue_top(pq);
+            TEST_ASSERT_NOT_NULL(top);
+            // Top should be maximum of remaining elements
+        }
+    }
+    
+    TEST_ASSERT_EQUAL_INT(0, priority_queue_size(pq));
+    
+    priority_queue_free(pq);
+}
+
+/**
+ * @brief Test: Single element operations.
+ */
+void test_single_element_lifecycle(void) {
+    PriorityQueue* pq = priority_queue_create(compare_int, hash_int);
+    int val = 42;
+    
+    // Push
+    priority_queue_push(pq, &val);
+    TEST_ASSERT_EQUAL_INT(1, priority_queue_size(pq));
+    
+    // Contains
+    TEST_ASSERT_EQUAL_INT(1, priority_queue_contains(pq, &val));
+    
+    // Top
+    int* top = (int*)priority_queue_top(pq);
+    TEST_ASSERT_EQUAL_PTR(&val, top);
+    
+    // Remove
+    priority_queue_remove(pq, &val);
+    TEST_ASSERT_EQUAL_INT(0, priority_queue_size(pq));
+    TEST_ASSERT_EQUAL_INT(0, priority_queue_contains(pq, &val));
+    
+    // Re-push same element
+    priority_queue_push(pq, &val);
+    TEST_ASSERT_EQUAL_INT(1, priority_queue_size(pq));
+    
+    priority_queue_free(pq);
+}
+
+/* ========== Test Cases: Stress Tests ========== */
+
+/**
+ * @brief Stress test: Push and pop many elements.
+ */
+void test_stress_push_pop_100_elements(void) {
+    PriorityQueue* pq = priority_queue_create(compare_int, hash_int);
+    
+    int n = 100;
+    int* vals = (int*)malloc(n * sizeof(int));
+    
+    // Generate values: 0, 10, 20, ..., 990
+    for (int i = 0; i < n; i++) {
+        vals[i] = i * 10;
+    }
+    
+    // Push all elements
+    for (int i = 0; i < n; i++) {
+        int result = priority_queue_push(pq, &vals[i]);
+        TEST_ASSERT_EQUAL_INT(1, result);
+    }
+    
+    TEST_ASSERT_EQUAL_INT(n, priority_queue_size(pq));
+    
+    // Pop all elements and verify descending order
+    int prev = 1000;  // Larger than max (990)
+    for (int i = 0; i < n; i++) {
+        int* top = (int*)priority_queue_top(pq);
+        TEST_ASSERT_NOT_NULL(top);
+        TEST_ASSERT_TRUE(*top < prev);  // Descending
+        prev = *top;
+        priority_queue_pop(pq);
+    }
+    
+    TEST_ASSERT_EQUAL_INT(0, priority_queue_size(pq));
+    
+    free(vals);
+    priority_queue_free(pq);
+}
+
+/**
+ * @brief Stress test: Contains on many elements.
+ */
+void test_stress_contains_many_elements(void) {
+    PriorityQueue* pq = priority_queue_create(compare_int, hash_int);
+    
+    int n = 50;
+    int vals[50];
+    
+    // Push elements
+    for (int i = 0; i < n; i++) {
+        vals[i] = i * 5;
+        priority_queue_push(pq, &vals[i]);
+    }
+    
+    // Verify contains for all elements
+    for (int i = 0; i < n; i++) {
+        TEST_ASSERT_EQUAL_INT(1, priority_queue_contains(pq, &vals[i]));
+    }
+    
+    // Verify not-contains for non-existing elements
+    int not_present[] = {1, 3, 7, 999};
+    for (int i = 0; i < 4; i++) {
+        TEST_ASSERT_EQUAL_INT(0, priority_queue_contains(pq, &not_present[i]));
+    }
+    
+    priority_queue_free(pq);
+}
+
+/**
+ * @brief Stress test: Remove many elements from middle.
+ */
+void test_stress_remove_many_elements(void) {
+    PriorityQueue* pq = priority_queue_create(compare_int, hash_int);
+    
+    int n = 50;
+    int vals[50];
+    
+    // Push all elements
+    for (int i = 0; i < n; i++) {
+        vals[i] = i * 2;
+        priority_queue_push(pq, &vals[i]);
+    }
+    
+    // Remove every other element
+    for (int i = 0; i < n; i += 2) {
+        int result = priority_queue_remove(pq, &vals[i]);
+        TEST_ASSERT_EQUAL_INT(1, result);
+    }
+    
+    TEST_ASSERT_EQUAL_INT(n / 2, priority_queue_size(pq));
+    
+    // Verify removed elements are not present
+    for (int i = 0; i < n; i += 2) {
+        TEST_ASSERT_EQUAL_INT(0, priority_queue_contains(pq, &vals[i]));
+    }
+    
+    // Verify remaining elements are present
+    for (int i = 1; i < n; i += 2) {
+        TEST_ASSERT_EQUAL_INT(1, priority_queue_contains(pq, &vals[i]));
+    }
+    
+    // Pop remaining and verify order
+    int prev = 100;
+    while (priority_queue_size(pq) > 0) {
+        int* top = (int*)priority_queue_top(pq);
+        TEST_ASSERT_TRUE(*top <= prev);
+        prev = *top;
+        priority_queue_pop(pq);
+    }
+    
+    priority_queue_free(pq);
+}
+
+/**
+ * @brief Stress test: Mixed operations on many elements.
+ */
+void test_stress_mixed_operations(void) {
+    PriorityQueue* pq = priority_queue_create(compare_int, hash_int);
+    
+    int vals[60];
+    for (int i = 0; i < 60; i++) {
+        vals[i] = i * 3;
+    }
+    
+    // Push 40 elements
+    for (int i = 0; i < 40; i++) {
+        priority_queue_push(pq, &vals[i]);
+    }
+    
+    // Pop 10 elements
+    for (int i = 0; i < 10; i++) {
+        priority_queue_pop(pq);
+    }
+    
+    // Push 20 more elements
+    for (int i = 40; i < 60; i++) {
+        priority_queue_push(pq, &vals[i]);
+    }
+    
+    // Remove 15 specific elements
+    for (int i = 5; i < 20; i++) {
+        priority_queue_remove(pq, &vals[i]);
+    }
+    
+    // Should have: 40 + 20 - 10 - 15 = 35 elements
+    TEST_ASSERT_EQUAL_INT(35, priority_queue_size(pq));
+    
+    // Verify heap property
+    int prev = 1000;
+    while (priority_queue_size(pq) > 0) {
+        int* top = (int*)priority_queue_top(pq);
+        TEST_ASSERT_TRUE(*top <= prev);
+        prev = *top;
+        priority_queue_pop(pq);
+    }
+    
+    priority_queue_free(pq);
+}
+
+/**
+ * @brief Stress test: Verify no memory leaks with many operations.
+ * 
+ * This test should be run with valgrind:
+ * valgrind --leak-check=full ./bin/test_ex3
+ */
+void test_stress_no_memory_leaks(void) {
+    // Perform many allocations and deallocations
+    for (int iteration = 0; iteration < 10; iteration++) {
+        PriorityQueue* pq = priority_queue_create(compare_int, hash_int);
+        
+        int vals[30];
+        for (int i = 0; i < 30; i++) {
+            vals[i] = i;
+            priority_queue_push(pq, &vals[i]);
+        }
+        
+        // Remove half
+        for (int i = 0; i < 15; i++) {
+            priority_queue_remove(pq, &vals[i]);
+        }
+        
+        // Pop the rest
+        while (priority_queue_size(pq) > 0) {
+            priority_queue_pop(pq);
+        }
+        
+        priority_queue_free(pq);
+    }
+    
+    // If valgrind shows no leaks, test passes
+    TEST_ASSERT_TRUE(1);
+}
+
 
 /* ========== Main Test Runner ========== */
 
@@ -637,6 +991,20 @@ int main(void) {
     
     printf("\n========== Integration Tests ==========\n");
     RUN_TEST(test_mixed_operations);
+    
+    printf("\n========== Edge Case Tests ==========\n");
+    RUN_TEST(test_push_triggers_resize);
+    RUN_TEST(test_alternating_push_pop);
+    RUN_TEST(test_empty_and_refill);
+    RUN_TEST(test_remove_in_reverse_order);
+    RUN_TEST(test_single_element_lifecycle);
+    
+    printf("\n========== Stress Tests ==========\n");
+    RUN_TEST(test_stress_push_pop_100_elements);
+    RUN_TEST(test_stress_contains_many_elements);
+    RUN_TEST(test_stress_remove_many_elements);
+    RUN_TEST(test_stress_mixed_operations);
+    RUN_TEST(test_stress_no_memory_leaks);
     
     return UNITY_END();
 }
