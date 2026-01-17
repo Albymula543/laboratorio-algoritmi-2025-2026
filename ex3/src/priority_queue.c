@@ -392,6 +392,97 @@ int priority_queue_contains(const PriorityQueue* pq, const void* data) {
     return hash_table_contains_key(pq->map, data);
 }
 
+/**
+ * @brief Removes a specific element from the queue.
+ * 
+ * Time complexity: O(log_3 n)
+ * - O(1) to find element using HashMap
+ * - O(log_3 n) to restore heap property
+ * 
+ * Algorithm:
+ * 1. Find element position using HashMap (O(1))
+ * 2. If not found, return 0
+ * 3. If element is last, just decrease size
+ * 4. Otherwise:
+ *    a. Replace element with last element in heap
+ *    b. Update HashMap for moved element
+ *    c. Decide rebalancing direction:
+ *       - If moved element > parent → bubble-up
+ *       - Otherwise → bubble-down
+ * 
+ * The rebalancing direction depends on the priority of the moved element:
+ * - If it's larger than its parent, it violates heap property upward
+ * - If it's smaller, it might violate heap property downward
+ * 
+ * @param pq Pointer to the Priority Queue.
+ * @param data Element to remove.
+ * @return 1 if element was removed successfully, 0 if:
+ *         - pq is NULL
+ *         - data is NULL
+ *         - element not found in queue
+ */
+int priority_queue_remove(PriorityQueue* pq, const void* data) {
+    // Validazione parametri
+    if (!pq || !data) {
+        return 0;
+    }
+    
+    // Step 1: Trova l'elemento nella HashMap (O(1))
+    int* idx_ptr = (int*)hash_table_get(pq->map, data);
+    if (!idx_ptr) {
+        // Elemento non presente nella coda
+        return 0;
+    }
+    
+    // Salva l'indice e libera la memoria dell'int*
+    int index = *idx_ptr;
+    free(idx_ptr);
+    
+    // Step 2: Rimuovi l'elemento dalla HashMap
+    hash_table_remove(pq->map, data);
+    
+    // Step 3: Caso speciale - elemento è l'ultimo
+    if (index == (int)pq->size - 1) {
+        // Semplicemente riduci size, già rimosso dalla map
+        pq->size--;
+        return 1;
+    }
+    
+    // Step 4: Sostituisci elemento con l'ultimo
+    void* last = pq->heap[pq->size - 1];
+    pq->heap[index] = last;
+    
+    // Aggiorna posizione dell'ultimo elemento nella map
+    map_update_index(pq->map, last, index);
+    
+    // Riduci size
+    pq->size--;
+    
+    // Step 5: Ripristina proprietà heap
+    // Decidi se serve bubble-up o bubble-down
+    
+    if (index > 0) {
+        // Calcola parent
+        int parent = (index - 1) / 3;
+        
+        // Se l'elemento spostato ha priorità > parent, viola heap verso l'alto
+        if (pq->compare(pq->heap[index], pq->heap[parent]) > 0) {
+            // Serve bubble-up
+            bubble_up(pq, index);
+        } else {
+            // Altrimenti serve bubble-down
+            // (include caso: element <= parent)
+            bubble_down(pq, index);
+        }
+    } else {
+        // index == 0 (era la radice, ora c'è un nuovo elemento)
+        // Serve solo bubble-down
+        bubble_down(pq, index);
+    }
+    
+    return 1;
+}
+
 
 /**
  * @brief Frees all memory allocated by the Priority Queue.
