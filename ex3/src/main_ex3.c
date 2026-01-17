@@ -400,13 +400,146 @@ int parse_arguments(int argc, char* argv[], const char** input_file, const char*
     return 1;
 }
 
-/* ========== Main Function (Placeholder) ========== */
+/* ========== Scheduler Implementation ========== */
 
 /**
- * @brief Main entry point.
+ * @brief Comparison function for sorting tasks by start time.
  * 
- * TODO: Implement scheduler simulation in next commits.
+ * Used by qsort to arrange tasks in arrival order.
  */
+int compare_by_start(const void* a, const void* b) {
+    const Task* t1 = (const Task*)a;
+    const Task* t2 = (const Task*)b;
+    return t1->start - t2->start;
+}
+
+/**
+ * @brief Simulates a non-preemptive priority-based task scheduler.
+ * 
+ * Algorithm:
+ * 1. Sort tasks by arrival time (start field)
+ * 2. Use a Priority Queue to maintain ready tasks (arrived but not executed)
+ * 3. Simulate discrete events:
+ *    - Task arrivals: add tasks to ready queue when current_time >= start
+ *    - Task completions: execute highest priority task, update current_time
+ * 4. Handle CPU idle periods: jump to next task arrival if queue empty
+ * 
+ * The scheduler is non-preemptive: a running task cannot be interrupted.
+ * 
+ * @param tasks Array of tasks to schedule.
+ * @param num_tasks Number of tasks in the array.
+ * @return 1 on success, 0 on error.
+ */
+int run_scheduler(Task* tasks, int num_tasks) {
+    if (!tasks || num_tasks <= 0) {
+        fprintf(stderr, "Error: Invalid tasks array\n");
+        return 0;
+    }
+    
+    printf("\n========== Starting Scheduler Simulation ==========\n");
+    
+    // Step 1: Sort tasks by arrival time (start field)
+    qsort(tasks, num_tasks, sizeof(Task), compare_by_start);
+    
+    printf("Tasks sorted by arrival time:\n");
+    for (int i = 0; i < num_tasks; i++) {
+        printf("  Task %d: start=%d, length=%d, priority=%d\n",
+               tasks[i].id, tasks[i].start, tasks[i].length, tasks[i].priority);
+    }
+    printf("\n");
+    
+    // Step 2: Create Priority Queue for ready tasks
+    PriorityQueue* ready_queue = priority_queue_create(compare_task, hash_task);
+    if (!ready_queue) {
+        fprintf(stderr, "Error: Failed to create Priority Queue\n");
+        return 0;
+    }
+    
+    // Step 3: Initialize simulation variables
+    int current_time = 0;
+    int task_index = 0;      // Index of next task to consider for arrival
+    int completed = 0;        // Number of completed tasks
+    
+    printf("Beginning simulation at time t=0\n\n");
+    
+    // Step 4: Main simulation loop
+    while (completed < num_tasks) {
+        
+        // Add all tasks that have arrived by current_time to ready queue
+        while (task_index < num_tasks && tasks[task_index].start <= current_time) {
+            Task* arriving_task = &tasks[task_index];
+            printf("t=%d: Task %d arrives (priority=%d, length=%d)\n",
+                   current_time, arriving_task->id, arriving_task->priority, arriving_task->length);
+            
+            int result = priority_queue_push(ready_queue, arriving_task);
+            if (!result) {
+                fprintf(stderr, "Error: Failed to add task %d to ready queue\n", 
+                        arriving_task->id);
+                priority_queue_free(ready_queue);
+                return 0;
+            }
+            
+            task_index++;
+        }
+        
+        // Check if there are tasks ready to execute
+        if (priority_queue_size(ready_queue) > 0) {
+            // Get highest priority task
+            Task* next_task = (Task*)priority_queue_top(ready_queue);
+            
+            if (!next_task) {
+                fprintf(stderr, "Error: Ready queue corrupted\n");
+                priority_queue_free(ready_queue);
+                return 0;
+            }
+            
+            // Execute task (non-preemptive)
+            next_task->exec_start = current_time;
+            printf("t=%d: Task %d begins execution (priority=%d, length=%d)\n",
+                   current_time, next_task->id, next_task->priority, next_task->length);
+            
+            // Advance time by task duration
+            current_time += next_task->length;
+            
+            printf("t=%d: Task %d completes\n", current_time, next_task->id);
+            
+            // Remove task from ready queue
+            priority_queue_pop(ready_queue);
+            completed++;
+            
+        } else {
+            // CPU is idle, no tasks ready
+            // Jump to next task arrival
+            if (task_index < num_tasks) {
+                int next_arrival = tasks[task_index].start;
+                printf("t=%d: CPU idle, jumping to next arrival at t=%d\n",
+                       current_time, next_arrival);
+                current_time = next_arrival;
+            } else {
+                // Should not happen if logic is correct
+                fprintf(stderr, "Error: No tasks ready and no more arrivals\n");
+                priority_queue_free(ready_queue);
+                return 0;
+            }
+        }
+        
+        printf("\n");
+    }
+    
+    printf("========== Simulation Complete ==========\n");
+    printf("Final time: t=%d\n", current_time);
+    printf("All %d tasks completed\n\n", num_tasks);
+    
+    // Cleanup
+    priority_queue_free(ready_queue);
+    
+    return 1;
+}
+
+
+/* ========== Main Function (Placeholder) ========== */
+
+
 int main(int argc, char* argv[]) {
     // Run self-tests on comparator and hash functions
     if (!test_compare_task() || !test_hash_task()) {
@@ -432,10 +565,11 @@ int main(int argc, char* argv[]) {
     
     printf("Successfully read %d tasks from '%s'\n", num_tasks, input_file);
     
-    // TODO: Implement scheduler simulation (Commit 15)
-    // For now, just set exec_start = start (dummy implementation)
-    for (int i = 0; i < num_tasks; i++) {
-        tasks[i].exec_start = tasks[i].start;
+    // Run scheduler simulation
+    if (!run_scheduler(tasks, num_tasks)) {
+        fprintf(stderr, "ERROR: Scheduler simulation failed\n");
+        free(tasks);
+        return 1;
     }
     
     // Write results
@@ -451,4 +585,5 @@ int main(int argc, char* argv[]) {
     
     return 0;
 }
+
 
