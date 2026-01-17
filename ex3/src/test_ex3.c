@@ -279,30 +279,364 @@ void test_pop_single_element(void) {
     priority_queue_free(pq);
 }
 
+/* ========== Test Cases: Contains Operation ========== */
+
+/**
+ * @brief Test: Contains returns true for existing elements.
+ */
+void test_contains_existing_elements(void) {
+    PriorityQueue* pq = priority_queue_create(compare_int, hash_int);
+    
+    int vals[] = {10, 30, 20, 50, 40};
+    for (int i = 0; i < 5; i++) {
+        priority_queue_push(pq, &vals[i]);
+    }
+    
+    // All pushed elements should be present
+    for (int i = 0; i < 5; i++) {
+        int contains = priority_queue_contains(pq, &vals[i]);
+        TEST_ASSERT_EQUAL_INT(1, contains);
+    }
+    
+    priority_queue_free(pq);
+}
+
+/**
+ * @brief Test: Contains returns false for non-existing elements.
+ */
+void test_contains_non_existing_element(void) {
+    PriorityQueue* pq = priority_queue_create(compare_int, hash_int);
+    
+    int vals[] = {10, 30, 20};
+    for (int i = 0; i < 3; i++) {
+        priority_queue_push(pq, &vals[i]);
+    }
+    
+    int not_present = 99;
+    int contains = priority_queue_contains(pq, &not_present);
+    TEST_ASSERT_EQUAL_INT(0, contains);
+    
+    priority_queue_free(pq);
+}
+
+/**
+ * @brief Test: Contains on empty queue returns false.
+ */
+void test_contains_on_empty_queue(void) {
+    PriorityQueue* pq = priority_queue_create(compare_int, hash_int);
+    
+    int val = 42;
+    int contains = priority_queue_contains(pq, &val);
+    TEST_ASSERT_EQUAL_INT(0, contains);
+    
+    priority_queue_free(pq);
+}
+
+/**
+ * @brief Test: Contains with NULL parameters.
+ */
+void test_contains_with_null(void) {
+    PriorityQueue* pq = priority_queue_create(compare_int, hash_int);
+    int val = 42;
+    
+    priority_queue_push(pq, &val);
+    
+    // NULL queue
+    int result1 = priority_queue_contains(NULL, &val);
+    TEST_ASSERT_EQUAL_INT(0, result1);
+    
+    // NULL element
+    int result2 = priority_queue_contains(pq, NULL);
+    TEST_ASSERT_EQUAL_INT(0, result2);
+    
+    priority_queue_free(pq);
+}
+
+/**
+ * @brief Test: Contains after pop operations.
+ */
+void test_contains_after_pop(void) {
+    PriorityQueue* pq = priority_queue_create(compare_int, hash_int);
+    
+    int vals[] = {10, 30, 20};
+    for (int i = 0; i < 3; i++) {
+        priority_queue_push(pq, &vals[i]);
+    }
+    
+    // Pop removes 30 (maximum)
+    priority_queue_pop(pq);
+    
+    // 30 should no longer be present
+    TEST_ASSERT_EQUAL_INT(0, priority_queue_contains(pq, &vals[1]));
+    
+    // 10 and 20 should still be present
+    TEST_ASSERT_EQUAL_INT(1, priority_queue_contains(pq, &vals[0]));
+    TEST_ASSERT_EQUAL_INT(1, priority_queue_contains(pq, &vals[2]));
+    
+    priority_queue_free(pq);
+}
+
+/* ========== Test Cases: Remove Operation ========== */
+
+/**
+ * @brief Test: Remove existing element.
+ */
+void test_remove_existing_element(void) {
+    PriorityQueue* pq = priority_queue_create(compare_int, hash_int);
+    
+    int vals[] = {10, 30, 20, 50, 40};
+    for (int i = 0; i < 5; i++) {
+        priority_queue_push(pq, &vals[i]);
+    }
+    
+    // Remove 30
+    int result = priority_queue_remove(pq, &vals[1]);
+    
+    TEST_ASSERT_EQUAL_INT(1, result);  // Remove success
+    TEST_ASSERT_EQUAL_INT(4, priority_queue_size(pq));  // Size decreased
+    TEST_ASSERT_EQUAL_INT(0, priority_queue_contains(pq, &vals[1]));  // Not present
+    
+    priority_queue_free(pq);
+}
+
+/**
+ * @brief Test: Remove non-existing element fails.
+ */
+void test_remove_non_existing_element(void) {
+    PriorityQueue* pq = priority_queue_create(compare_int, hash_int);
+    
+    int vals[] = {10, 30, 20};
+    for (int i = 0; i < 3; i++) {
+        priority_queue_push(pq, &vals[i]);
+    }
+    
+    int not_present = 99;
+    int result = priority_queue_remove(pq, &not_present);
+    
+    TEST_ASSERT_EQUAL_INT(0, result);  // Remove fails
+    TEST_ASSERT_EQUAL_INT(3, priority_queue_size(pq));  // Size unchanged
+    
+    priority_queue_free(pq);
+}
+
+/**
+ * @brief Test: Remove maintains heap property.
+ */
+void test_remove_maintains_heap_property(void) {
+    PriorityQueue* pq = priority_queue_create(compare_int, hash_int);
+    
+    int vals[] = {10, 30, 20, 50, 40, 25, 35};
+    int n = 7;
+    
+    for (int i = 0; i < n; i++) {
+        priority_queue_push(pq, &vals[i]);
+    }
+    
+    // Remove middle element
+    priority_queue_remove(pq, &vals[2]);  // Remove 20
+    
+    // Verify heap property: pop all and check ordering
+    int prev = 100;  // Start with large value
+    while (priority_queue_size(pq) > 0) {
+        int* top = (int*)priority_queue_top(pq);
+        TEST_ASSERT_NOT_NULL(top);
+        
+        // Each popped element should be <= previous
+        TEST_ASSERT_TRUE(*top <= prev);
+        prev = *top;
+        
+        priority_queue_pop(pq);
+    }
+    
+    priority_queue_free(pq);
+}
+
+/**
+ * @brief Test: Remove root element (equivalent to pop).
+ */
+void test_remove_root_element(void) {
+    PriorityQueue* pq = priority_queue_create(compare_int, hash_int);
+    
+    int vals[] = {10, 30, 20, 50, 40};
+    for (int i = 0; i < 5; i++) {
+        priority_queue_push(pq, &vals[i]);
+    }
+    
+    // Top is 50
+    int* top = (int*)priority_queue_top(pq);
+    TEST_ASSERT_EQUAL_INT(50, *top);
+    
+    // Remove 50 (root)
+    priority_queue_remove(pq, &vals[3]);
+    
+    TEST_ASSERT_EQUAL_INT(4, priority_queue_size(pq));
+    
+    // New top should be 40
+    int* new_top = (int*)priority_queue_top(pq);
+    TEST_ASSERT_EQUAL_INT(40, *new_top);
+    
+    priority_queue_free(pq);
+}
+
+/**
+ * @brief Test: Remove last element.
+ */
+void test_remove_last_element(void) {
+    PriorityQueue* pq = priority_queue_create(compare_int, hash_int);
+    
+    int vals[] = {50, 40, 30, 20, 10};
+    for (int i = 0; i < 5; i++) {
+        priority_queue_push(pq, &vals[i]);
+    }
+    
+    // The last element in heap (not necessarily vals[4])
+    // We'll just remove 10 which should be a leaf
+    priority_queue_remove(pq, &vals[4]);
+    
+    TEST_ASSERT_EQUAL_INT(4, priority_queue_size(pq));
+    TEST_ASSERT_EQUAL_INT(0, priority_queue_contains(pq, &vals[4]));
+    
+    // Top should still be 50
+    int* top = (int*)priority_queue_top(pq);
+    TEST_ASSERT_EQUAL_INT(50, *top);
+    
+    priority_queue_free(pq);
+}
+
+/**
+ * @brief Test: Remove with NULL parameters.
+ */
+void test_remove_with_null(void) {
+    PriorityQueue* pq = priority_queue_create(compare_int, hash_int);
+    int val = 42;
+    
+    priority_queue_push(pq, &val);
+    
+    // NULL queue
+    int result1 = priority_queue_remove(NULL, &val);
+    TEST_ASSERT_EQUAL_INT(0, result1);
+    
+    // NULL element
+    int result2 = priority_queue_remove(pq, NULL);
+    TEST_ASSERT_EQUAL_INT(0, result2);
+    
+    // Element should still be present
+    TEST_ASSERT_EQUAL_INT(1, priority_queue_size(pq));
+    
+    priority_queue_free(pq);
+}
+
+/**
+ * @brief Test: Remove all elements one by one.
+ */
+void test_remove_all_elements(void) {
+    PriorityQueue* pq = priority_queue_create(compare_int, hash_int);
+    
+    int vals[] = {10, 30, 20, 50, 40};
+    int n = 5;
+    
+    for (int i = 0; i < n; i++) {
+        priority_queue_push(pq, &vals[i]);
+    }
+    
+    // Remove all elements in arbitrary order
+    for (int i = 0; i < n; i++) {
+        int result = priority_queue_remove(pq, &vals[i]);
+        TEST_ASSERT_EQUAL_INT(1, result);
+        TEST_ASSERT_EQUAL_INT(n - i - 1, priority_queue_size(pq));
+    }
+    
+    // Queue should be empty
+    TEST_ASSERT_EQUAL_INT(0, priority_queue_size(pq));
+    TEST_ASSERT_NULL(priority_queue_top(pq));
+    
+    priority_queue_free(pq);
+}
+
+/* ========== Test Cases: Integration Scenarios ========== */
+
+/**
+ * @brief Test: Mix of push, pop, contains, remove operations.
+ */
+void test_mixed_operations(void) {
+    PriorityQueue* pq = priority_queue_create(compare_int, hash_int);
+    
+    int vals[] = {10, 30, 20, 50, 40, 25};
+    
+    // Push first 3
+    for (int i = 0; i < 3; i++) {
+        priority_queue_push(pq, &vals[i]);
+    }
+    TEST_ASSERT_EQUAL_INT(3, priority_queue_size(pq));
+    
+    // Check contains
+    TEST_ASSERT_EQUAL_INT(1, priority_queue_contains(pq, &vals[1]));
+    
+    // Pop (removes 30)
+    priority_queue_pop(pq);
+    TEST_ASSERT_EQUAL_INT(2, priority_queue_size(pq));
+    TEST_ASSERT_EQUAL_INT(0, priority_queue_contains(pq, &vals[1]));
+    
+    // Push more
+    priority_queue_push(pq, &vals[3]);  // 50
+    priority_queue_push(pq, &vals[4]);  // 40
+    TEST_ASSERT_EQUAL_INT(4, priority_queue_size(pq));
+    
+    // Remove specific element
+    priority_queue_remove(pq, &vals[2]);  // Remove 20
+    TEST_ASSERT_EQUAL_INT(3, priority_queue_size(pq));
+    
+    // Top should be 50
+    int* top = (int*)priority_queue_top(pq);
+    TEST_ASSERT_EQUAL_INT(50, *top);
+    
+    priority_queue_free(pq);
+}
+
+
 /* ========== Main Test Runner ========== */
 
 int main(void) {
     UNITY_BEGIN();
     
-    // Create/Free tests
+    printf("\n========== Create/Free Tests ==========\n");
     RUN_TEST(test_create_empty_queue);
     RUN_TEST(test_create_with_null_parameters);
     
-    // Push tests
+    printf("\n========== Push Tests ==========\n");
     RUN_TEST(test_push_single_element);
     RUN_TEST(test_push_multiple_elements);
     RUN_TEST(test_push_duplicate_fails);
     RUN_TEST(test_push_null_element);
     
-    // Top tests
+    printf("\n========== Top Tests ==========\n");
     RUN_TEST(test_top_returns_max);
     RUN_TEST(test_top_on_empty_queue);
     
-    // Pop tests
+    printf("\n========== Pop Tests ==========\n");
     RUN_TEST(test_pop_removes_max);
     RUN_TEST(test_pop_all_elements_in_order);
     RUN_TEST(test_pop_on_empty_queue);
     RUN_TEST(test_pop_single_element);
+    
+    printf("\n========== Contains Tests ==========\n");
+    RUN_TEST(test_contains_existing_elements);
+    RUN_TEST(test_contains_non_existing_element);
+    RUN_TEST(test_contains_on_empty_queue);
+    RUN_TEST(test_contains_with_null);
+    RUN_TEST(test_contains_after_pop);
+    
+    printf("\n========== Remove Tests ==========\n");
+    RUN_TEST(test_remove_existing_element);
+    RUN_TEST(test_remove_non_existing_element);
+    RUN_TEST(test_remove_maintains_heap_property);
+    RUN_TEST(test_remove_root_element);
+    RUN_TEST(test_remove_last_element);
+    RUN_TEST(test_remove_with_null);
+    RUN_TEST(test_remove_all_elements);
+    
+    printf("\n========== Integration Tests ==========\n");
+    RUN_TEST(test_mixed_operations);
     
     return UNITY_END();
 }
