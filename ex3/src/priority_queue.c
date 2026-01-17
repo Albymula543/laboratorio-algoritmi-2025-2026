@@ -366,6 +366,32 @@ void priority_queue_pop(PriorityQueue* pq) {
     }
 }
 
+/**
+ * @brief Checks if an element is present in the queue.
+ * 
+ * Time complexity: O(1) average case, O(n) worst case
+ * 
+ * This operation is efficient thanks to the HashMap auxiliary structure.
+ * Without the HashMap, we would need O(n) linear search through the heap.
+ * 
+ * The HashMap maintains a mapping: element -> position in heap
+ * If the element has an entry in the map, it's in the queue.
+ * 
+ * @param pq Pointer to the Priority Queue.
+ * @param data Element to search for.
+ * @return 1 if element is present in the queue, 0 otherwise.
+ *         Returns 0 if pq or data is NULL.
+ */
+int priority_queue_contains(const PriorityQueue* pq, const void* data) {
+    // Validazione parametri
+    if (!pq || !data) {
+        return 0;
+    }
+    
+    // Delega alla HashMap per la ricerca O(1)
+    return hash_table_contains_key(pq->map, data);
+}
+
 
 /**
  * @brief Frees all memory allocated by the Priority Queue.
