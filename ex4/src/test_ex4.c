@@ -179,9 +179,9 @@ int test_null_labels_check() {
 }
 
 /**
- * TEST 6: REMOVAL (Nodes + Edges)
- * @brief Test node and edge removal behavior.
- * @return 1 on success, 0 on failure.
+ * TEST 6: RIMOZIONE (Nodi + Archi)
+ * @brief Testa la rimozione di nodi e archi.
+ * @return 1 in caso di successo, 0 in caso di fallimento.
  */
 int test_removal() {
     Graph *g = graph_create(1, 1, cmpstr, hashstr);
@@ -194,28 +194,29 @@ int test_removal() {
     graph_add_edge(g, "A", "C", "L2");
     graph_add_edge(g, "B", "C", "L3");
     
-    /* 1. Remove edge */
-    CHECK(graph_num_edges(g) == 3, "There should be 3 edges");
-    CHECK(graph_remove_edge(g, "A", "C") == 1, "Removal of A->C must succeed");
-    CHECK(graph_contains_edge(g, "A", "C") == 0, "A->C must no longer exist");
-    CHECK(graph_num_edges(g) == 2, "Edge count after removal is wrong");
+    /* 1. Rimuovi arco */
+    CHECK(graph_num_edges(g) == 3, "Devono esserci 3 archi");
+    CHECK(graph_remove_edge(g, "A", "C") == 1, "La rimozione di A->C deve avere successo");
+    CHECK(graph_contains_edge(g, "A", "C") == 0, "A->C non deve più esistere");
+    CHECK(graph_num_edges(g) == 2, "Il conteggio degli archi dopo la rimozione è errato");
     
-    /* 2. Remove node */
-    CHECK(graph_remove_node(g, "B") == 1, "Removal of node B must succeed");
-    CHECK(graph_contains_node(g, "B") == 0, "Node B must not exist");
+    /* 2. Rimuovi nodo */
+    CHECK(graph_remove_node(g, "B") == 1, "La rimozione del nodo B deve avere successo");
+    CHECK(graph_contains_node(g, "B") == 0, "Il nodo B non deve esistere");
     
-    /* Check removal of connected edges */
-    /* A->B should be gone (outgoing from A) */
-    CHECK(graph_contains_edge(g, "A", "B") == 0, "Edge A->B must be removed with B");
+    /* Verifica la rimozione degli archi connessi */
+    /* A->B deve essere rimosso (uscente da A) */
+    CHECK(graph_contains_edge(g, "A", "B") == 0, "L'arco A->B deve essere rimosso con B");
     
-    /* B->C should be gone (outgoing from B) 
-       We cannot check graph_contains_edge(B, C) directly because B is gone 
-       and the API may check existence. We check edge count instead. */
-    CHECK(graph_num_edges(g) == 0, "All edges incident to B must be removed");
+    /* B->C deve essere rimosso (uscente da B) 
+       Non possiamo verificare graph_contains_edge(B, C) direttamente perché B non esiste più.
+       Verifichiamo invece il conteggio degli archi. */
+    CHECK(graph_num_edges(g) == 0, "Tutti gli archi incidenti su B devono essere rimossi");
     
     graph_free(g);
     return 1;
 }
+
 
 /**
  * TEST 7: NEIGHBOURS + COUNTS

@@ -763,3 +763,46 @@ int graph_contains_node(const Graph *gr, const void *node) {
     if (!gr || !node) return 0;
     return hashtable_contains_key(gr->nodes, node);
 }
+
+int graph_remove_node(Graph *gr, const void *node) {
+    if (!gr || !node) return 0;
+    
+    /* Verifica se il nodo esiste */
+    if (!hashtable_contains_key(gr->nodes, node)) {
+        return 0; /* Il nodo non esiste */
+    }
+    
+    /* Ottieni la lista di adiacenza del nodo da rimuovere */
+    HashTable *adj_list = (HashTable *)hashtable_get(gr->nodes, node);
+    
+    /* Rimuovi tutti gli archi uscenti da questo nodo */
+    void **neighbors = hashtable_keyset(adj_list);
+    int num_neighbors = hashtable_size(adj_list);
+    
+    for (int i = 0; i < num_neighbors; i++) {
+        gr->num_edges--;
+    }
+    free(neighbors);
+    hashtable_free(adj_list);
+    
+    /* Rimuovi tutti gli archi entranti verso questo nodo (da altri nodi) */
+    void **all_nodes = hashtable_keyset(gr->nodes);
+    int total_nodes = hashtable_size(gr->nodes);
+    
+    for (int i = 0; i < total_nodes; i++) {
+        if (gr->compare(all_nodes[i], node) == 0) continue; /* Salta il nodo stesso */
+        
+        HashTable *other_adj = (HashTable *)hashtable_get(gr->nodes, all_nodes[i]);
+        if (hashtable_contains_key(other_adj, node)) {
+            hashtable_remove(other_adj, node);
+            gr->num_edges--;
+        }
+    }
+    free(all_nodes);
+    
+    /* Rimuovi il nodo dal grafo */
+    hashtable_remove(gr->nodes, node);
+    gr->num_nodes--;
+    
+    return 1;
+}
