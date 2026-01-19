@@ -90,3 +90,144 @@ struct graph {
 };
 
 // TODO: Implementare le funzioni dell'interfaccia
+
+/**
+ * @brief Crea un nuovo grafo vuoto.
+ * 
+ * Alloca la struttura principale e inizializza la Hash Table dei nodi.
+ * 
+ * @param labelled 1 se etichettato
+ * @param directed 1 se diretto
+ * @param compare Funzione per confrontare nodi
+ * @param hash Funzione per calcolare hash dei nodi
+ * @return Puntatore al grafo, NULL se allocazione fallisce
+ */
+Graph graph_create(int labelled, int directed,
+                   int (*compare)(const void *, const void *),
+                   unsigned long (*hash)(const void *)) {
+    // Allocazione struttura principale
+    Graph gr = (Graph)malloc(sizeof(struct graph));
+    if (gr == NULL) {
+        return NULL;
+    }
+    
+    // Inizializzazione campi
+    gr->directed = directed;
+    gr->labelled = labelled;
+    gr->num_nodes = 0;
+    gr->num_edges = 0;
+    gr->compare = compare;
+    gr->hash = hash;
+    
+    // Creazione Hash Table principale per i nodi
+    gr->node_table = hash_table_create(compare, hash);
+    if (gr->node_table == NULL) {
+        // Fallback: libera il grafo se HT fallisce
+        free(gr);
+        return NULL;
+    }
+    
+    return gr;
+}
+
+/**
+ * @brief Verifica se il grafo è diretto.
+ * 
+ * @param gr Il grafo
+ * @return 1 se diretto, 0 altrimenti
+ */
+int graph_is_directed(const Graph gr) {
+    return gr ? gr->directed : 0;
+}
+
+/**
+ * @brief Verifica se il grafo è etichettato.
+ * 
+ * @param gr Il grafo
+ * @return 1 se etichettato, 0 altrimenti
+ */
+int graph_is_labelled(const Graph gr) {
+    return gr ? gr->labelled : 0;
+}
+
+/**
+ * @brief Aggiunge un nodo al grafo.
+ * 
+ * Crea una nuova entry nella Hash Table principale e alloca
+ * una Hash Table di adiacenza vuota per il nodo.
+ * 
+ * @param gr Il grafo
+ * @param node Puntatore al dato del nodo
+ * @return 1 se successo, 0 se nodo già presente o errore
+ */
+int graph_add_node(Graph gr, const void *node) {
+    if (gr == NULL || node == NULL)
+        return 0;
+    
+    // Controlla se il nodo esiste già
+    if (hash_table_contains_key(gr->node_table, node))
+        return 0;
+    
+    // Alloca struct node_data per il nuovo nodo
+    struct node_data *nd = (struct node_data *)malloc(sizeof(struct node_data));
+    if (nd == NULL)
+        return 0;
+    
+    nd->node_key = (void *)node;
+    
+    // Crea Hash Table di adiacenza per questo nodo
+    nd->adj_table = hash_table_create(gr->compare, gr->hash);
+    if (nd->adj_table == NULL) {
+        free(nd);
+        return 0;
+    }
+    
+    // Inserisce nella Hash Table principale
+    hash_table_put(gr->node_table, node, nd);
+    gr->num_nodes++;
+    
+    return 1;
+}
+
+/**
+ * @brief Verifica se un nodo esiste nel grafo.
+ * 
+ * Sfrutta la Hash Table per ricerca O(1).
+ * 
+ * @param gr Il grafo
+ * @param node Nodo da cercare
+ * @return 1 se presente, 0 altrimenti
+ */
+int graph_contains_node(const Graph gr, const void *node) {
+    if (gr == NULL || node == NULL)
+        return 0;
+    
+    return hash_table_contains_key(gr->node_table, node);
+}
+
+/**
+ * @brief Restituisce il numero di nodi nel grafo.
+ * 
+ * @param gr Il grafo
+ * @return Numero di nodi
+ */
+int graph_num_nodes(const Graph gr) {
+    if (gr == NULL)
+        return 0;
+    return gr->num_nodes;
+}
+
+/**
+ * @brief Recupera tutti i nodi del grafo.
+ * 
+ * Delega alla Hash Table che restituisce tutte le chiavi.
+ * 
+ * @param gr Il grafo
+ * @return Array di puntatori ai nodi, NULL se errore
+ */
+void **graph_get_nodes(const Graph gr) {
+    if (gr == NULL)
+        return NULL;
+    
+    return hash_table_keyset(gr->node_table);
+}
