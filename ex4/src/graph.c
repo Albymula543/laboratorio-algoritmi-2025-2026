@@ -616,3 +616,126 @@ Edge **graph_get_edges(const Graph gr) {
     
     return edges;
 }
+
+/**
+ * @brief Rimuove un nodo dal grafo e tutti gli archi incidenti.
+ * 
+ * Algoritmo:
+ * 1. Rimuove tutti gli archi ENTRANTI nel nodo (da altri nodi verso questo)
+ * 2. Per grafi diretti: aggiorna contatore archi per archi USCENTI
+ * 3. Libera la adj_table del nodo
+ * 4. Rimuove il nodo dalla node_table principale
+ * 
+ * Complessità: O(V) perché deve iterare tutti i nodi per trovare archi entranti
+ * 
+ * @param gr Il grafo
+ * @param node Il nodo da rimuovere
+ * @return 1 se successo, 0 se nodo non esiste
+ */
+int graph_remove_node(Graph gr, const void *node) {
+    if (gr == NULL || node == NULL)
+        return 0;
+    
+    // Verifica che il nodo esista
+    struct node_data *nd = 
+        (struct node_data *)hash_table_get(gr->node_table, node);
+    
+    if (nd == NULL)
+        return 0;
+    
+    // FASE 1: Rimuove tutti gli archi ENTRANTI nel nodo
+    // Dobbiamo iterare TUTTI i nodi per trovare chi punta a questo nodo
+    void **nodes = hash_table_keyset(gr->node_table);
+    
+    if (nodes != NULL) {
+        for (int i = 0; i < gr->num_nodes; i++) {
+            void *other_node = nodes[i];
+            
+            // Salta il nodo stesso (evita self-loop check)
+            if (gr->compare(other_node, node) == 0)
+                continue;
+            
+            // Se other_node ha un arco verso il nodo da rimuovere, eliminalo
+            if (graph_contains_edge(gr, other_node, node)) {
+                graph_remove_edge(gr, other_node, node);
+            }
+        }
+        free(nodes);
+    }
+    
+    // FASE 2: Per grafi DIRETTI, aggiorna contatore per archi USCENTI
+    // (Per grafi non diretti, gli archi uscenti sono già stati rimossi
+    //  nella fase 1 tramite graph_remove_edge che gestisce la simmetria)
+    if (gr->directed) {
+        int out_edges = hash_table_size(nd->adj_table);
+        gr->num_edges -= out_edges;
+    }
+    
+    // FASE 3: Libera la adj_table del nodo
+    hash_table_free(nd->adj_table);
+    
+    // FASE 4: Libera il node_data
+    free(nd);
+    
+    // FASE 5: Rimuove il nodo dalla Hash Table principale
+    hash_table_remove(gr->node_table, node);
+    
+    // FASE 6: Decrementa contatore nodi
+    gr->num_nodes--;
+    
+    return 1;
+}
+
+/**
+ * @brief Libera tutta la memoria allocata per il grafo.
+ * 
+ * Algoritmo di distruzione in 4 fasi:
+ * 1. Recupera tutti i nodi del grafo
+ * 2. Per ogni nodo, libera la sua adj_table e il suo node_data
+ * 3. Libera l'array dei nodi
+ * 4. Libera la node_table principale
+ * 5. Libera la struttura graph
+ * 
+ * IMPORTANTE: Questa funzione NON libera i dati dei nodi o delle etichette,
+ * solo le strutture interne del grafo. Il chiamante è responsabile
+ * della gestione memoria di nodi ed etichette.
+ * 
+ * @param gr Il grafo da distruggere
+ * 
+ * @note Complessità: O(V) dove V = numero di nodi
+ */
+void graph_free(Graph gr) {
+    if (gr == NULL)
+        return;
+    
+    // FASE 1: Recupera tutti i nodi
+    void **nodes = hash_table_keyset(gr->node_table);
+    
+    // FASE 2: Libera strutture interne di ogni nodo
+    if (nodes != NULL) {
+        for (int i = 0; i < gr->num_nodes; i++) {
+            void *current_node_key = nodes[i];
+            
+            // Recupera il node_data associato al nodo
+            struct node_data *nd = 
+                (struct node_data *)hash_table_get(gr->node_table, current_node_key);
+            
+            if (nd != NULL) {
+                // Libera la Hash Table di adiacenza
+                hash_table_free(nd->adj_table);
+                
+                // Libera il node_data stesso
+                free(nd);
+            }
+        }
+        
+        // FASE 3: Libera l'array di nodi
+        free(nodes);
+    }
+    
+    // FASE 4: Libera la Hash Table principale
+    hash_table_free(gr->node_table);
+    
+    // FASE 5: Libera la struttura graph
+    free(gr);
+}
