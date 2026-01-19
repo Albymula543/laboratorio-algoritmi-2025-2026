@@ -177,5 +177,140 @@ void queue_free(queue *q) {
 }
 
 // ============================================================================
-// TODO: Implementazione breadth_first_visit() nel prossimo commit
+// ALGORITMO BREADTH-FIRST SEARCH (BFS)
 // ============================================================================
+
+/**
+ * @brief Esegue una visita in ampiezza (BFS) del grafo partendo da un nodo.
+ * 
+ * Implementazione dell'algoritmo BFS classico:
+ * 1. Inizializza coda con nodo start
+ * 2. Marca start come visitato
+ * 3. Mentre coda non vuota:
+ *    a. Estrai nodo corrente (dequeue)
+ *    b. Processa nodo (aggiungi a risultato)
+ *    c. Per ogni vicino non visitato:
+ *       - Marca come visitato
+ *       - Accoda (enqueue)
+ * 
+ * Esempio esecuzione:
+ * 
+ *   Grafo: A--B--C
+ *          |
+ *          D
+ * 
+ *   BFS da A:
+ *   Step 1: queue=[A], visited={A}
+ *   Step 2: process A, queue=[B,D], visited={A,B,D}
+ *   Step 3: process B, queue=[D,C], visited={A,B,D,C}
+ *   Step 4: process D, queue=[C], visited={A,B,D,C}
+ *   Step 5: process C, queue=[], visited={A,B,D,C}
+ *   Result: [A, B, D, C]
+ * 
+ * @param gr Il grafo da visitare
+ * @param start Il nodo di partenza
+ * @param compare Funzione per confrontare nodi
+ * @param hash Funzione per calcolare hash dei nodi
+ * @return Array NULL-terminated di puntatori ai nodi nell'ordine BFS,
+ *         NULL in caso di errore o se start non è nel grafo
+ */
+void **breadth_first_visit(Graph gr, void *start,
+                           int (*compare)(const void *, const void *),
+                           unsigned long (*hash)(const void *)) {
+    // ========================================================================
+    // FASE 1: VALIDAZIONE INPUT
+    // ========================================================================
+    
+    if (!gr || !start || !compare || !hash)
+        return NULL;
+    
+    // Verifica che il nodo start esista nel grafo
+    if (!graph_contains_node(gr, start))
+        return NULL;
+    
+    // ========================================================================
+    // FASE 2: ALLOCAZIONE STRUTTURE DATI
+    // ========================================================================
+    
+    // Alloca array per risultato (max num_nodes + 1 per NULL terminatore)
+    int max_nodes = graph_num_nodes(gr);
+    void **order = (void **)malloc(sizeof(void *) * (max_nodes + 1));
+    if (!order)
+        return NULL;
+    
+    // Crea Hash Table per tracciare nodi visitati (O(1) lookup)
+    HashTable *visited = hash_table_create(compare, hash);
+    if (!visited) {
+        free(order);
+        return NULL;
+    }
+    
+    // Crea coda FIFO per BFS
+    queue *q = queue_create();
+    if (!q) {
+        hash_table_free(visited);
+        free(order);
+        return NULL;
+    }
+    
+    // ========================================================================
+    // FASE 3: INIZIALIZZAZIONE BFS
+    // ========================================================================
+    
+    int idx = 0;  // Indice nell'array order
+    
+    // Marca nodo start come visitato
+    hash_table_put(visited, start, start);
+    
+    // Accoda nodo start
+    queue_push(q, start);
+    
+    // ========================================================================
+    // FASE 4: LOOP PRINCIPALE BFS
+    // ========================================================================
+    
+    while (!queue_is_empty(q)) {
+        // Estrai prossimo nodo dalla coda (FIFO!)
+        void *current = queue_pop(q);
+        
+        // Aggiungi nodo corrente all'ordine di visita
+        order[idx++] = current;
+        
+        // Recupera tutti i vicini del nodo corrente
+        void **neighbours = graph_get_neighbours(gr, current);
+        int num_neigh = graph_num_neighbours(gr, current);
+        
+        if (neighbours) {
+            // Itera tutti i vicini
+            for (int i = 0; i < num_neigh; i++) {
+                void *neighbor = neighbours[i];
+                
+                // Se il vicino non è stato ancora visitato
+                if (!hash_table_contains_key(visited, neighbor)) {
+                    // Marca come visitato (importante: PRIMA di accodare!)
+                    hash_table_put(visited, neighbor, neighbor);
+                    
+                    // Accoda per visita futura
+                    queue_push(q, neighbor);
+                }
+            }
+            
+            // Libera array neighbours (allocato da graph_get_neighbours)
+            free(neighbours);
+        }
+    }
+    
+    // ========================================================================
+    // FASE 5: FINALIZZAZIONE
+    // ========================================================================
+    
+    // Termina array con NULL (convenzione NULL-terminated)
+    order[idx] = NULL;
+    
+    // Cleanup strutture ausiliarie
+    queue_free(q);
+    hash_table_free(visited);
+    
+    // Restituisce l'ordine di visita
+    return order;
+}
