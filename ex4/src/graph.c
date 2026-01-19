@@ -231,3 +231,388 @@ void **graph_get_nodes(const Graph gr) {
     
     return hash_table_keyset(gr->node_table);
 }
+
+/**
+ * @brief Aggiunge un arco tra due nodi.
+ * 
+ * Per grafi non diretti, aggiunge automaticamente l'arco inverso.
+ * Gestisce correttamente aggiornamenti di label su archi esistenti.
+ * 
+ * @param gr Il grafo
+ * @param node1 Nodo sorgente
+ * @param node2 Nodo destinazione
+ * @param label Etichetta dell'arco (NULL solo per grafi non etichettati)
+ * @return 1 se successo, 0 se arco già esiste o errore
+ */
+int graph_add_edge(Graph gr, const void *node1, const void *node2,
+                   const void *label) {
+    // Validazione input
+    if (gr == NULL || node1 == NULL || node2 == NULL)
+        return 0;
+    
+    // VINCOLO: grafi etichettati richiedono label != NULL
+    if (gr->labelled && label == NULL)
+        return 0;
+    
+    // Recupera i node_data dei due nodi
+    struct node_data *nd1 = 
+        (struct node_data *)hash_table_get(gr->node_table, node1);
+    struct node_data *nd2 = 
+        (struct node_data *)hash_table_get(gr->node_table, node2);
+    
+    // Entrambi i nodi devono esistere
+    if (nd1 == NULL || nd2 == NULL)
+        return 0;
+    
+    // Prepara label finale (forza NULL se grafo non etichettato)
+    void *final_label = (void *)label;
+    if (!gr->labelled) {
+        final_label = NULL;
+    }
+    
+    // Controlla se l'arco esiste già
+    int already_exists = hash_table_contains_key(nd1->adj_table, node2);
+    
+    if (already_exists) {
+        // Arco esiste: aggiorna label se grafo etichettato
+        if (gr->labelled) {
+            hash_table_put(nd1->adj_table, node2, final_label);
+            
+            // Se non diretto, aggiorna anche l'arco inverso
+            if (!gr->directed) {
+                hash_table_put(nd2->adj_table, node1, final_label);
+            }
+        }
+        // Restituisce 0 perché l'arco esisteva già (non è una nuova aggiunta)
+        return 0;
+    }
+    
+    // Crea il nuovo arco: node1 → node2
+    hash_table_put(nd1->adj_table, node2, final_label);
+    
+    // Se grafo non diretto, crea anche arco inverso: node2 → node1
+    if (!gr->directed) {
+        hash_table_put(nd2->adj_table, node1, final_label);
+    }
+    
+    // Incrementa contatore archi (solo una volta anche per grafi non diretti)
+    gr->num_edges++;
+    
+    return 1;
+}
+
+/**
+ * @brief Verifica se un arco esiste tra due nodi.
+ * 
+ * Sfrutta la Hash Table di adiacenza per ricerca O(1).
+ * 
+ * @param gr Il grafo
+ * @param node1 Nodo sorgente
+ * @param node2 Nodo destinazione
+ * @return 1 se l'arco esiste, 0 altrimenti
+ */
+int graph_contains_edge(const Graph gr, const void *node1, const void *node2) {
+    if (gr == NULL || node1 == NULL || node2 == NULL)
+        return 0;
+    
+    // Recupera node_data del nodo sorgente
+    struct node_data *nd1 = 
+        (struct node_data *)hash_table_get(gr->node_table, node1);
+    
+    if (nd1 == NULL)
+        return 0;
+    
+    // Cerca node2 nella adj_table di node1
+    return hash_table_contains_key(nd1->adj_table, node2);
+}
+
+/**
+ * @brief Rimuove un arco tra due nodi.
+ * 
+ * Per grafi non diretti, rimuove automaticamente anche l'arco inverso.
+ * 
+ * @param gr Il grafo
+ * @param node1 Nodo sorgente
+ * @param node2 Nodo destinazione
+ * @return 1 se successo, 0 se arco non esiste
+ */
+int graph_remove_edge(Graph gr, const void *node1, const void *node2) {
+    if (gr == NULL || node1 == NULL || node2 == NULL)
+        return 0;
+    
+    // Recupera node_data del nodo sorgente
+    struct node_data *nd1 = 
+        (struct node_data *)hash_table_get(gr->node_table, node1);
+    
+    if (nd1 == NULL)
+        return 0;
+    
+    // Verifica che l'arco esista
+    if (!hash_table_contains_key(nd1->adj_table, node2))
+        return 0;
+    
+    // Rimuove arco: node1 → node2
+    hash_table_remove(nd1->adj_table, node2);
+    
+    // Se grafo non diretto, rimuove anche arco inverso: node2 → node1
+    if (!gr->directed) {
+        struct node_data *nd2 = 
+            (struct node_data *)hash_table_get(gr->node_table, node2);
+        
+        if (nd2 == NULL)
+            return 0;
+        
+        hash_table_remove(nd2->adj_table, node1);
+    }
+    
+    // Decrementa contatore archi
+    gr->num_edges--;
+    
+    return 1;
+}
+
+/**
+ * @brief Restituisce il numero totale di archi nel grafo.
+ * 
+ * Per grafi non diretti, ogni connessione è contata una sola volta.
+ * 
+ * @param gr Il grafo
+ * @return Numero di archi
+ */
+int graph_num_edges(const Graph gr) {
+    if (gr == NULL)
+        return 0;
+    return gr->num_edges;
+}
+
+/**
+ * @brief Recupera l'etichetta di un arco.
+ * 
+ * Restituisce NULL se:
+ * - Il grafo non è etichettato
+ * - L'arco non esiste
+ * - Uno dei nodi non esiste
+ * 
+ * @param gr Il grafo
+ * @param node1 Nodo sorgente
+ * @param node2 Nodo destinazione
+ * @return Puntatore all'etichetta, NULL se non disponibile
+ */
+void *graph_get_label(const Graph gr, const void *node1, const void *node2) {
+    // Se grafo non etichettato, restituisce sempre NULL
+    if (gr == NULL || gr->labelled == 0 || node1 == NULL || node2 == NULL)
+        return NULL;
+    
+    // Recupera node_data del nodo sorgente
+    struct node_data *nd1 = 
+        (struct node_data *)hash_table_get(gr->node_table, node1);
+    
+    if (nd1 == NULL)
+        return NULL;
+    
+    // Recupera label dalla adj_table
+    return hash_table_get(nd1->adj_table, node2);
+}
+
+/**
+ * @brief Recupera i nodi adiacenti a un dato nodo.
+ * 
+ * Delega direttamente alla Hash Table di adiacenza che restituisce
+ * tutte le chiavi (i vicini).
+ * 
+ * @param gr Il grafo
+ * @param node Il nodo di cui trovare i vicini
+ * @return Array allocato dinamicamente di puntatori ai nodi vicini, NULL se errore
+ */
+void **graph_get_neighbours(const Graph gr, const void *node) {
+    if (gr == NULL || node == NULL)
+        return NULL;
+    
+    // Recupera node_data del nodo
+    struct node_data *nd = 
+        (struct node_data *)hash_table_get(gr->node_table, node);
+    
+    if (nd == NULL)
+        return NULL;
+    
+    // Restituisce tutte le chiavi della adj_table (i vicini)
+    return hash_table_keyset(nd->adj_table);
+}
+
+/**
+ * @brief Restituisce il numero di nodi adiacenti.
+ * 
+ * Equivale al grado del nodo (out-degree per grafi diretti).
+ * 
+ * @param gr Il grafo
+ * @param node Il nodo
+ * @return Numero di vicini
+ */
+int graph_num_neighbours(const Graph gr, const void *node) {
+    if (gr == NULL || node == NULL)
+        return 0;
+    
+    struct node_data *nd = 
+        (struct node_data *)hash_table_get(gr->node_table, node);
+    
+    if (nd == NULL)
+        return 0;
+    
+    // Restituisce la size della adj_table
+    return hash_table_size(nd->adj_table);
+}
+
+/**
+ * @brief Libera la memoria allocata per le chiavi di archi in grafi non diretti.
+ * 
+ * Funzione helper per graph_get_edges() che gestisce la deallocation
+ * delle edge_key create durante l'iterazione.
+ * 
+ * @param seen Hash Table contenente le edge_key allocate
+ */
+static void free_edge_keys(HashTable *seen) {
+    if (!seen)
+        return;
+    
+    int count = hash_table_size(seen);
+    void **keys = hash_table_keyset(seen);
+    
+    if (keys) {
+        for (int i = 0; i < count; i++) {
+            free(keys[i]);
+        }
+        free(keys);
+    }
+    
+    hash_table_free(seen);
+}
+
+/**
+ * @brief Recupera tutti gli archi del grafo.
+ * 
+ * Per grafi non diretti, ogni connessione viene restituita UNA SOLA VOLTA
+ * (evita duplicati come {A,B} e {B,A}).
+ * 
+ * Algoritmo:
+ * 1. Itera tutti i nodi
+ * 2. Per ogni nodo, itera la sua adj_table
+ * 3. Per grafi non diretti, usa una Hash Table "seen" per tracciare
+ *    archi già visitati e evitare duplicati
+ * 
+ * @param gr Il grafo
+ * @return Array di puntatori a Edge, NULL se errore
+ * 
+ * @note Il chiamante deve liberare:
+ *       - Ogni edges[i] (struct Edge)
+ *       - L'array edges stesso
+ */
+Edge **graph_get_edges(const Graph gr) {
+    if (gr == NULL)
+        return NULL;
+    
+    // Alloca array per contenere tutti gli archi
+    Edge **edges = (Edge **)malloc(sizeof(Edge *) * gr->num_edges);
+    if (edges == NULL)
+        return NULL;
+    
+    // Recupera tutti i nodi del grafo
+    void **nodes = hash_table_keyset(gr->node_table);
+    if (nodes == NULL && gr->num_nodes > 0) {
+        free(edges);
+        return NULL;
+    }
+    
+    // Hash Table per tracciare archi già visti (solo grafi non diretti)
+    HashTable *seen = NULL;
+    if (!gr->directed) {
+        seen = hash_table_create(edge_key_compare, edge_key_hash);
+        if (seen == NULL) {
+            free(nodes);
+            free(edges);
+            return NULL;
+        }
+    }
+    
+    int edge_idx = 0;  // Indice nell'array edges
+    
+    // Itera tutti i nodi
+    for (int j = 0; j < gr->num_nodes; j++) {
+        void *src = nodes[j];
+        
+        // Recupera node_data del nodo corrente
+        struct node_data *nd = 
+            (struct node_data *)hash_table_get(gr->node_table, src);
+        
+        if (nd == NULL)
+            continue;
+        
+        // Recupera tutti i vicini di questo nodo
+        void **neighbours = hash_table_keyset(nd->adj_table);
+        int num_neigh = hash_table_size(nd->adj_table);
+        
+        // Itera i vicini (archi uscenti da src)
+        for (int k = 0; k < num_neigh; k++) {
+            void *dest = neighbours[k];
+            
+            // Per grafi non diretti, controlla se abbiamo già visto questo arco
+            if (!gr->directed) {
+                // Crea chiavi per entrambe le direzioni
+                struct edge_key key = {src, dest, gr->compare, gr->hash};
+                struct edge_key rev = {dest, src, gr->compare, gr->hash};
+                
+                // Se abbiamo già visto (src→dest) o (dest→src), salta
+                if (hash_table_contains_key(seen, &key) ||
+                    hash_table_contains_key(seen, &rev)) {
+                    continue;
+                }
+                
+                // Marca questo arco come visto
+                struct edge_key *stored_key = 
+                    (struct edge_key *)malloc(sizeof(struct edge_key));
+                
+                if (stored_key == NULL) {
+                    // Cleanup su errore allocazione
+                    free(neighbours);
+                    free(nodes);
+                    for (int x = 0; x < edge_idx; x++) {
+                        free(edges[x]);
+                    }
+                    free(edges);
+                    free_edge_keys(seen);
+                    return NULL;
+                }
+                
+                *stored_key = key;
+                hash_table_put(seen, stored_key, stored_key);
+            }
+            
+            // Crea struct Edge per questo arco
+            edges[edge_idx] = (Edge *)malloc(sizeof(Edge));
+            if (edges[edge_idx] == NULL) {
+                // Cleanup su errore allocazione
+                for (int x = 0; x < edge_idx; x++) {
+                    free(edges[x]);
+                }
+                free(neighbours);
+                free(nodes);
+                free(edges);
+                free_edge_keys(seen);
+                return NULL;
+            }
+            
+            // Popola i campi della Edge
+            edges[edge_idx]->source = src;
+            edges[edge_idx]->dest = dest;
+            edges[edge_idx]->label = hash_table_get(nd->adj_table, dest);
+            
+            edge_idx++;
+        }
+        
+        free(neighbours);
+    }
+    
+    free(nodes);
+    free_edge_keys(seen);
+    
+    return edges;
+}
