@@ -1,0 +1,20 @@
+# File binari compilati
+bin/
+obj/
+*.o
+*.out
+
+# File di dati
+*.csv
+*.bin
+*.gz
+
+# File di sistema
+.DS_Store
+*.swp
+*.swo
+*~
+
+# IDE
+.vscode/
+.idea/
