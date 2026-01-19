@@ -739,3 +739,27 @@ void graph_free(Graph gr) {
     // FASE 5: Libera la struttura graph
     free(gr);
 }
+
+int graph_add_node(Graph *gr, const void *node) {
+    if (!gr || !node) return 0;
+    
+    // Check if node already exists
+    if (hashtable_contains_key(gr->nodes, node)) {
+        return 0; // Node already exists
+    }
+    
+    // Create adjacency list for this node
+    HashTable *adj_list = hashtable_create(gr->compare, gr->hash);
+    if (!adj_list) return 0;
+    
+    // Add node -> adjacency list mapping
+    hashtable_put(gr->nodes, node, adj_list);
+    gr->num_nodes++;
+    
+    return 1;
+}
+
+int graph_contains_node(const Graph *gr, const void *node) {
+    if (!gr || !node) return 0;
+    return hashtable_contains_key(gr->nodes, node);
+}

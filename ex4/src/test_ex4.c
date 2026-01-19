@@ -268,6 +268,32 @@ int test_neighbours() {
 }
 
 /**
+ * TEST 8: ADD NODE
+ * @brief Test node addition and duplicate prevention.
+ * @return 1 on success, 0 on failure.
+ */
+int test_add_node() {
+    Graph *g = graph_create(0, 1, cmpstr, hashstr);
+    
+    // Add first node
+    CHECK(graph_add_node(g, "A") == 1, "First node addition must succeed");
+    CHECK(graph_contains_node(g, "A") == 1, "Node A must exist");
+    CHECK(graph_num_nodes(g) == 1, "Node count must be 1");
+    
+    // Try to add duplicate
+    CHECK(graph_add_node(g, "A") == 0, "Duplicate node addition must fail");
+    CHECK(graph_num_nodes(g) == 1, "Node count must still be 1");
+    
+    // Add another node
+    CHECK(graph_add_node(g, "B") == 1, "Second node addition must succeed");
+    CHECK(graph_num_nodes(g) == 2, "Node count must be 2");
+    
+    graph_free(g);
+    return 1;
+}
+
+
+/**
  * @brief Run the graph test suite.
  * @return 0 on success, non-zero on failure.
  */
