@@ -806,3 +806,102 @@ int graph_remove_node(Graph *gr, const void *node) {
     
     return 1;
 }
+
+int graph_add_edge(Graph *gr, const void *node1, const void *node2, const void *label) {
+    if (!gr || !node1 || !node2) return 0;
+    
+    /* Verifica che entrambi i nodi esistano */
+    if (!hashtable_contains_key(gr->nodes, node1) || 
+        !hashtable_contains_key(gr->nodes, node2)) {
+        return 0;
+    }
+    
+    /* Verifica vincoli sulle etichette */
+    if (gr->labelled && label == NULL) {
+        return 0; /* Grafo etichettato richiede etichetta non NULL */
+    }
+    if (!gr->labelled) {
+        label = NULL; /* Forza label a NULL per grafi non etichettati */
+    }
+    
+    /* Ottieni la lista di adiacenza del nodo sorgente */
+    HashTable *adj_list = (HashTable *)hashtable_get(gr->nodes, node1);
+    
+    /* Verifica se l'arco esiste già */
+    if (hashtable_contains_key(adj_list, node2)) {
+        return 0; /* Arco già esistente */
+    }
+    
+    /* Aggiungi l'arco node1 -> node2 con etichetta */
+    hashtable_put(adj_list, node2, (void *)label);
+    gr->num_edges++;
+    
+    /* Se il grafo è non diretto, aggiungi anche node2 -> node1 */
+    if (!gr->directed) {
+        HashTable *adj_list_reverse = (HashTable *)hashtable_get(gr->nodes, node2);
+        hashtable_put(adj_list_reverse, node1, (void *)label);
+        /* NON incrementare num_edges per il reverse (conta solo connessioni uniche) */
+    }
+    
+    return 1;
+}
+
+int graph_contains_edge(const Graph *gr, const void *node1, const void *node2) {
+    if (!gr || !node1 || !node2) return 0;
+    
+    /* Verifica che il nodo sorgente esista */
+    if (!hashtable_contains_key(gr->nodes, node1)) return 0;
+    
+    /* Ottieni la lista di adiacenza */
+    HashTable *adj_list = (HashTable *)hashtable_get(gr->nodes, node1);
+    
+    /* Verifica se node2 è nella lista di adiacenza di node1 */
+    return hashtable_contains_key(adj_list, node2);
+}
+
+int graph_remove_edge(Graph *gr, const void *node1, const void *node2) {
+    if (!gr || !node1 || !node2) return 0;
+    
+    /* Verifica che entrambi i nodi esistano */
+    if (!hashtable_contains_key(gr->nodes, node1) || 
+        !hashtable_contains_key(gr->nodes, node2)) {
+        return 0;
+    }
+    
+    /* Ottieni la lista di adiacenza del nodo sorgente */
+    HashTable *adj_list = (HashTable *)hashtable_get(gr->nodes, node1);
+    
+    /* Verifica se l'arco esiste */
+    if (!hashtable_contains_key(adj_list, node2)) {
+        return 0; /* L'arco non esiste */
+    }
+    
+    /* Rimuovi l'arco node1 -> node2 */
+    hashtable_remove(adj_list, node2);
+    gr->num_edges--;
+    
+    /* Se il grafo è non diretto, rimuovi anche node2 -> node1 */
+    if (!gr->directed) {
+        HashTable *adj_list_reverse = (HashTable *)hashtable_get(gr->nodes, node2);
+        hashtable_remove(adj_list_reverse, node1);
+        /* NON decrementare num_edges per il reverse */
+    }
+    
+    return 1;
+}
+
+void *graph_get_label(const Graph *gr, const void *node1, const void *node2) {
+    if (!gr || !node1 || !node2) return NULL;
+    
+    /* Verifica che il nodo sorgente esista */
+    if (!hashtable_contains_key(gr->nodes, node1)) return NULL;
+    
+    /* Ottieni la lista di adiacenza */
+    HashTable *adj_list = (HashTable *)hashtable_get(gr->nodes, node1);
+    
+    /* Verifica che l'arco esista */
+    if (!hashtable_contains_key(adj_list, node2)) return NULL;
+    
+    /* Restituisci l'etichetta (può essere NULL per grafi non etichettati) */
+    return hashtable_get(adj_list, node2);
+}
