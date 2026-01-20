@@ -905,3 +905,112 @@ void *graph_get_label(const Graph *gr, const void *node1, const void *node2) {
     /* Restituisci l'etichetta (può essere NULL per grafi non etichettati) */
     return hashtable_get(adj_list, node2);
 }
+
+int graph_num_edges(const Graph *gr) {
+    if (!gr) return 0;
+    return gr->num_edges;
+}
+
+Edge *graph_get_edges(const Graph *gr) {
+    if (!gr) return NULL;
+    
+    /* Alloca array di archi */
+    Edge *edges = (Edge *)malloc(gr->num_edges * sizeof(Edge));
+    if (!edges) return NULL;
+    
+    int edge_idx = 0;
+    
+    /* Ottieni tutti i nodi */
+    void **nodes = hashtable_keyset(gr->nodes);
+    int num_nodes = hashtable_size(gr->nodes);
+    
+    /* Itera su tutti i nodi */
+    for (int i = 0; i < num_nodes; i++) {
+        void *source = nodes[i];
+        HashTable *adj_list = (HashTable *)hashtable_get(gr->nodes, source);
+        
+        /* Ottieni tutti i vicini */
+        void **neighbors = hashtable_keyset(adj_list);
+        int num_neighbors = hashtable_size(adj_list);
+        
+        for (int j = 0; j < num_neighbors; j++) {
+            void *dest = neighbors[j];
+            
+            /* Per grafi non diretti, evita duplicati (aggiungi solo se source < dest) */
+            if (!gr->directed && gr->compare(source, dest) > 0) {
+                continue;
+            }
+            
+            /* Crea arco */
+            edges[edge_idx].source = source;
+            edges[edge_idx].dest = dest;
+            edges[edge_idx].label = hashtable_get(adj_list, dest);
+            edge_idx++;
+        }
+        
+        free(neighbors);
+    }
+    
+    free(nodes);
+    return edges;
+}
+
+void **graph_get_neighbours(const Graph *gr, const void *node) {
+    if (!gr || !node) return NULL;
+    
+    /* Verifica che il nodo esista */
+    if (!hashtable_contains_key(gr->nodes, node)) return NULL;
+    
+    /* Ottieni la lista di adiacenza */
+    HashTable *adj_list = (HashTable *)hashtable_get(gr->nodes, node);
+    
+    /* Restituisci le chiavi (vicini) - complessità O(1) assumendo hash efficiente */
+    return hashtable_keyset(adj_list);
+}
+
+int graph_num_neighbours(const Graph *gr, const void *node) {
+    if (!gr || !node) return 0;
+    
+    /* Verifica che il nodo esista */
+    if (!hashtable_contains_key(gr->nodes, node)) return 0;
+    
+    /* Ottieni la lista di adiacenza */
+    HashTable *adj_list = (HashTable *)hashtable_get(gr->nodes, node);
+    
+    /* Restituisci il numero di vicini - complessità O(1) */
+    return hashtable_size(adj_list);
+}
+
+int graph_num_nodes(const Graph *gr) {
+    if (!gr) return 0;
+    return gr->num_nodes;
+}
+
+void **graph_get_nodes(const Graph *gr) {
+    if (!gr) return NULL;
+    
+    /* Restituisci tutte le chiavi della hash table dei nodi - complessità O(N) */
+    return hashtable_keyset(gr->nodes);
+}
+
+void graph_free(Graph *gr) {
+    if (!gr) return;
+    
+    /* Ottieni tutti i nodi */
+    void **nodes = hashtable_keyset(gr->nodes);
+    int num_nodes = hashtable_size(gr->nodes);
+    
+    /* Libera tutte le liste di adiacenza */
+    for (int i = 0; i < num_nodes; i++) {
+        HashTable *adj_list = (HashTable *)hashtable_get(gr->nodes, nodes[i]);
+        hashtable_free(adj_list);
+    }
+    
+    free(nodes);
+    
+    /* Libera la hash table principale */
+    hashtable_free(gr->nodes);
+    
+    /* Libera la struttura grafo */
+    free(gr);
+}
