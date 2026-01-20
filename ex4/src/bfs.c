@@ -1,316 +1,173 @@
 #include "bfs.h"
 #include "graph.h"
-#include "hash_table.h"
 #include <stdlib.h>
-
-// ============================================================================
-// STRUTTURA DATI CODA (QUEUE) - IMPLEMENTAZIONE PRIVATA
-// ============================================================================
+#include <string.h>
 
 /**
- * @brief Nodo della lista linkata che implementa la coda.
- * 
- * Ogni nodo contiene un puntatore al dato (void*) e un puntatore
- * al prossimo nodo nella sequenza.
+ * @brief Struttura per rappresentare una coda semplice per la BFS.
  */
-typedef struct QueueNode {
-    void *data;              /**< Puntatore al dato memorizzato */
-    struct QueueNode *next;  /**< Puntatore al prossimo nodo */
-} node;
+typedef struct queue_node {
+    void *data;
+    struct queue_node *next;
+} QueueNode;
+
+typedef struct queue {
+    QueueNode *front;
+    QueueNode *rear;
+    int size;
+} Queue;
 
 /**
- * @brief Struttura coda (Queue) implementata come lista linkata.
- * 
- * Mantiene puntatori alla testa (head) e alla coda (tail) per
- * garantire operazioni O(1) sia per enqueue che per dequeue.
- * 
- * Invarianti:
- * - Se size == 0, allora head == NULL e tail == NULL
- * - Se size == 1, allora head == tail
- * - Se size > 1, allora head != tail
- * - tail->next == NULL sempre (ultimo nodo)
+ * @brief Crea una nuova coda vuota.
+ * @return Puntatore alla coda creata.
  */
-typedef struct Queue {
-    node *head;  /**< Puntatore al primo elemento (front) */
-    node *tail;  /**< Puntatore all'ultimo elemento (back) */
-    int size;    /**< Numero di elementi nella coda */
-} queue;
-
-/**
- * @brief Crea una coda vuota.
- * 
- * Alloca e inizializza una nuova coda FIFO (First-In-First-Out).
- * 
- * @return Puntatore alla coda creata, NULL in caso di errore allocazione
- * 
- * @note Complessità: O(1)
- */
-queue *queue_create() {
-    queue *q = (queue *)malloc(sizeof(queue));
-    if (!q)
-        return NULL;
-    
-    q->head = NULL;
-    q->tail = NULL;
+static Queue *queue_create(void) {
+    Queue *q = (Queue *)malloc(sizeof(Queue));
+    if (!q) return NULL;
+    q->front = NULL;
+    q->rear = NULL;
     q->size = 0;
-    
     return q;
 }
 
 /**
- * @brief Aggiunge un elemento in coda (enqueue).
- * 
- * Inserisce l'elemento alla fine della coda (tail).
- * Operazione FIFO: il primo elemento inserito sarà il primo ad uscire.
- * 
- * Invariante preservato:
- * - Dopo l'inserimento, tail punta al nuovo nodo
- * - Se era vuota, head == tail
- * 
- * @param q La coda
- * @param data Puntatore al dato da inserire
- * 
- * @note Complessità: O(1)
- * @note Se malloc fallisce, la coda rimane invariata
+ * @brief Aggiunge un elemento in coda.
+ * @param q Puntatore alla coda.
+ * @param data Elemento da aggiungere.
  */
-void queue_push(queue *q, void *data) {
-    if (!q)
-        return;
+static void queue_enqueue(Queue *q, void *data) {
+    QueueNode *node = (QueueNode *)malloc(sizeof(QueueNode));
+    if (!node) return;
     
-    // Alloca nuovo nodo
-    node *new_node = (node *)malloc(sizeof(node));
-    if (!new_node)
-        return;
+    node->data = data;
+    node->next = NULL;
     
-    new_node->data = data;
-    new_node->next = NULL;
-    
-    if (q->size == 0) {
-        // Coda vuota: head e tail puntano al nuovo nodo
-        q->head = new_node;
-        q->tail = new_node;
+    if (q->rear == NULL) {
+        q->front = q->rear = node;
     } else {
-        // Coda non vuota: aggiungi in coda
-        q->tail->next = new_node;
-        q->tail = new_node;
+        q->rear->next = node;
+        q->rear = node;
     }
-    
     q->size++;
 }
 
 /**
- * @brief Rimuove e restituisce l'elemento in testa (dequeue).
- * 
- * Estrae l'elemento in testa alla coda (head), implementando
- * la semantica FIFO.
- * 
- * Invariante preservato:
- * - Dopo la rimozione, head punta al secondo elemento
- * - Se diventa vuota, head == NULL e tail == NULL
- * 
- * @param q La coda
- * @return Puntatore al dato estratto, NULL se coda vuota
- * 
- * @note Complessità: O(1)
- * @note Il nodo viene deallocato, ma il dato rimane valido
+ * @brief Rimuove e restituisce l'elemento in testa alla coda.
+ * @param q Puntatore alla coda.
+ * @return Elemento rimosso, o NULL se la coda è vuota.
  */
-void *queue_pop(queue *q) {
-    if (!q || q->size == 0)
-        return NULL;
+static void *queue_dequeue(Queue *q) {
+    if (q->front == NULL) return NULL;
     
-    // Salva riferimento al nodo da rimuovere
-    node *temp = q->head;
+    QueueNode *temp = q->front;
     void *data = temp->data;
     
-    // Aggiorna head al prossimo nodo
-    q->head = q->head->next;
-    
-    // Se la coda diventa vuota, aggiorna anche tail
-    if (q->head == NULL) {
-        q->tail = NULL;
+    q->front = q->front->next;
+    if (q->front == NULL) {
+        q->rear = NULL;
     }
     
-    // Libera il nodo (ma non il dato!)
     free(temp);
     q->size--;
-    
     return data;
 }
 
 /**
  * @brief Verifica se la coda è vuota.
- * 
- * @param q La coda
- * @return 1 se vuota o NULL, 0 altrimenti
- * 
- * @note Complessità: O(1)
+ * @param q Puntatore alla coda.
+ * @return 1 se vuota, 0 altrimenti.
  */
-int queue_is_empty(queue *q) {
-    return (q == NULL || q->size == 0);
+static int queue_is_empty(Queue *q) {
+    return q->front == NULL;
 }
 
 /**
- * @brief Libera tutta la memoria allocata per la coda.
- * 
- * Dealloca tutti i nodi della lista e la struttura coda.
- * NON libera i dati puntati dai nodi (responsabilità del chiamante).
- * 
- * @param q La coda da distruggere
- * 
- * @note Complessità: O(n) dove n = numero elementi in coda
- * @note Dopo questa chiamata, q non è più valida
+ * @brief Libera la memoria della coda.
+ * @param q Puntatore alla coda.
  */
-void queue_free(queue *q) {
-    if (!q)
-        return;
-    
-    // Libera tutti i nodi
-    node *temp = q->head;
-    while (temp) {
-        node *next = temp->next;
-        free(temp);
-        temp = next;
+static void queue_free(Queue *q) {
+    while (!queue_is_empty(q)) {
+        queue_dequeue(q);
     }
-    
-    // Libera la struttura coda
     free(q);
 }
 
-// ============================================================================
-// ALGORITMO BREADTH-FIRST SEARCH (BFS)
-// ============================================================================
-
 /**
- * @brief Esegue una visita in ampiezza (BFS) del grafo partendo da un nodo.
- * 
- * Implementazione dell'algoritmo BFS classico:
- * 1. Inizializza coda con nodo start
- * 2. Marca start come visitato
- * 3. Mentre coda non vuota:
- *    a. Estrai nodo corrente (dequeue)
- *    b. Processa nodo (aggiungi a risultato)
- *    c. Per ogni vicino non visitato:
- *       - Marca come visitato
- *       - Accoda (enqueue)
- * 
- * Esempio esecuzione:
- * 
- *   Grafo: A--B--C
- *          |
- *          D
- * 
- *   BFS da A:
- *   Step 1: queue=[A], visited={A}
- *   Step 2: process A, queue=[B,D], visited={A,B,D}
- *   Step 3: process B, queue=[D,C], visited={A,B,D,C}
- *   Step 4: process D, queue=[C], visited={A,B,D,C}
- *   Step 5: process C, queue=[], visited={A,B,D,C}
- *   Result: [A, B, D, C]
- * 
- * @param gr Il grafo da visitare
- * @param start Il nodo di partenza
- * @param compare Funzione per confrontare nodi
- * @param hash Funzione per calcolare hash dei nodi
- * @return Array NULL-terminated di puntatori ai nodi nell'ordine BFS,
- *         NULL in caso di errore o se start non è nel grafo
+ * @brief Esegue una visita in ampiezza (BFS) del grafo.
+ * @param gr Puntatore al grafo.
+ * @param start Nodo di partenza.
+ * @param compare Funzione di confronto per i nodi.
+ * @param hash Funzione hash per i nodi.
+ * @return Array di nodi visitati nell'ordine di visita, NULL se start non esiste.
  */
-void **breadth_first_visit(Graph gr, void *start,
-                           int (*compare)(const void *, const void *),
-                           unsigned long (*hash)(const void *)) {
-    // ========================================================================
-    // FASE 1: VALIDAZIONE INPUT
-    // ========================================================================
+void **breadth_first_visit(Graph *gr, void *start, 
+                          int (*compare)(const void*, const void*), 
+                          unsigned long (*hash)(const void*)) {
+    if (!gr || !start || !compare || !hash) return NULL;
     
-    if (!gr || !start || !compare || !hash)
-        return NULL;
+    /* Verifica che il nodo di partenza esista */
+    if (!graph_contains_node(gr, start)) return NULL;
     
-    // Verifica che il nodo start esista nel grafo
-    if (!graph_contains_node(gr, start))
-        return NULL;
+    /* Crea la hash table per tenere traccia dei nodi visitati */
+    HashTable *visited = hashtable_create(compare, hash);
+    if (!visited) return NULL;
     
-    // ========================================================================
-    // FASE 2: ALLOCAZIONE STRUTTURE DATI
-    // ========================================================================
-    
-    // Alloca array per risultato (max num_nodes + 1 per NULL terminatore)
-    int max_nodes = graph_num_nodes(gr);
-    void **order = (void **)malloc(sizeof(void *) * (max_nodes + 1));
-    if (!order)
-        return NULL;
-    
-    // Crea Hash Table per tracciare nodi visitati (O(1) lookup)
-    HashTable *visited = hash_table_create(compare, hash);
-    if (!visited) {
-        free(order);
+    /* Crea la coda per la BFS */
+    Queue *queue = queue_create();
+    if (!queue) {
+        hashtable_free(visited);
         return NULL;
     }
     
-    // Crea coda FIFO per BFS
-    queue *q = queue_create();
-    if (!q) {
-        hash_table_free(visited);
-        free(order);
+    /* Alloca l'array per l'ordine di visita */
+    int num_nodes = graph_num_nodes(gr);
+    void **visit_order = (void **)malloc(num_nodes * sizeof(void *));
+    if (!visit_order) {
+        queue_free(queue);
+        hashtable_free(visited);
         return NULL;
     }
     
-    // ========================================================================
-    // FASE 3: INIZIALIZZAZIONE BFS
-    // ========================================================================
+    int visit_count = 0;
     
-    int idx = 0;  // Indice nell'array order
+    /* Inizia la BFS dal nodo start */
+    queue_enqueue(queue, start);
+    hashtable_put(visited, start, (void *)1); /* Marca come visitato */
     
-    // Marca nodo start come visitato
-    hash_table_put(visited, start, start);
-    
-    // Accoda nodo start
-    queue_push(q, start);
-    
-    // ========================================================================
-    // FASE 4: LOOP PRINCIPALE BFS
-    // ========================================================================
-    
-    while (!queue_is_empty(q)) {
-        // Estrai prossimo nodo dalla coda (FIFO!)
-        void *current = queue_pop(q);
+    while (!queue_is_empty(queue)) {
+        void *current = queue_dequeue(queue);
         
-        // Aggiungi nodo corrente all'ordine di visita
-        order[idx++] = current;
+        /* Aggiungi il nodo corrente all'ordine di visita */
+        visit_order[visit_count++] = current;
         
-        // Recupera tutti i vicini del nodo corrente
-        void **neighbours = graph_get_neighbours(gr, current);
-        int num_neigh = graph_num_neighbours(gr, current);
+        /* Ottieni i vicini del nodo corrente */
+        void **neighbors = graph_get_neighbours(gr, current);
+        int num_neighbors = graph_num_neighbours(gr, current);
         
-        if (neighbours) {
-            // Itera tutti i vicini
-            for (int i = 0; i < num_neigh; i++) {
-                void *neighbor = neighbours[i];
-                
-                // Se il vicino non è stato ancora visitato
-                if (!hash_table_contains_key(visited, neighbor)) {
-                    // Marca come visitato (importante: PRIMA di accodare!)
-                    hash_table_put(visited, neighbor, neighbor);
-                    
-                    // Accoda per visita futura
-                    queue_push(q, neighbor);
-                }
+        /* Visita tutti i vicini non ancora visitati */
+        for (int i = 0; i < num_neighbors; i++) {
+            if (!hashtable_contains_key(visited, neighbors[i])) {
+                queue_enqueue(queue, neighbors[i]);
+                hashtable_put(visited, neighbors[i], (void *)1);
             }
-            
-            // Libera array neighbours (allocato da graph_get_neighbours)
-            free(neighbours);
         }
+        
+        free(neighbors);
     }
     
-    // ========================================================================
-    // FASE 5: FINALIZZAZIONE
-    // ========================================================================
+    /* Libera le strutture ausiliarie */
+    queue_free(queue);
+    hashtable_free(visited);
     
-    // Termina array con NULL (convenzione NULL-terminated)
-    order[idx] = NULL;
+    /* Se non tutti i nodi sono stati visitati, ridimensiona l'array */
+    if (visit_count < num_nodes) {
+        void **temp = (void **)realloc(visit_order, visit_count * sizeof(void *));
+        if (temp) visit_order = temp;
+    }
     
-    // Cleanup strutture ausiliarie
-    queue_free(q);
-    hash_table_free(visited);
+    /* Termina l'array con NULL per indicare la fine */
+    visit_order = (void **)realloc(visit_order, (visit_count + 1) * sizeof(void *));
+    visit_order[visit_count] = NULL;
     
-    // Restituisce l'ordine di visita
-    return order;
+    return visit_order;
 }
