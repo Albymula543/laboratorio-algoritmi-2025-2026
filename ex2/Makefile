@@ -8,7 +8,7 @@ CFLAGS = -std=c11 -Wall -Wextra -Wpedantic -O2 -g
 SRCDIR = src
 OBJDIR = obj
 BINDIR = bin
-UNITYDIR = unity
+UNITYDIR = lib/unity
 
 # File sorgenti
 HASH_TABLE_SRC = $(SRCDIR)/hash_table.c
