@@ -1,200 +1,382 @@
-#include "graph.h"
 #include "bfs.h"
+#include "graph.h"
+#include <hash_table.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <ctype.h>
+#include <sys/stat.h>
 
 /**
- * @brief Confronta due stringhe (città).
+ * @brief Compares two C strings.
+ * 
+ * @param a Pointer to the first string.
+ * @param b Pointer to the second string.
+ * @return strcmp-style comparison result.
  */
-int compare_cities(const void *a, const void *b) {
+static int compare_str(const void *a, const void *b) {
     return strcmp((const char *)a, (const char *)b);
 }
 
 /**
- * @brief Calcola l'hash di una stringa usando djb2.
+ * @brief Computes a djb2 hash for a C string.
+ * 
+ * @param a Pointer to the string.
+ * @return Hash value.
  */
-unsigned long hash_city(const void *a) {
+static unsigned long hash_str(const void *a) {
     const char *str = (const char *)a;
     unsigned long hash = 5381;
     int c;
-    while ((c = *str++))
-        hash = ((hash << 5) + hash) + c;
+    while ((c = *str++)) {
+        hash = ((hash << 5) + hash) + (unsigned long)c;
+    }
     return hash;
 }
 
 /**
- * @brief Duplica una stringa allocando nuova memoria.
- * @param str Stringa da duplicare.
- * @return Puntatore alla stringa duplicata.
+ * @brief Frees edge labels allocated for a labelled graph.
+ * 
+ * @param gr Graph instance.
  */
-char *strdup_custom(const char *str) {
-    size_t len = strlen(str) + 1;
-    char *dup = (char *)malloc(len);
-    if (dup) memcpy(dup, str, len);
-    return dup;
+static void free_graph_labels(Graph gr) {
+    if (!gr || !graph_is_labelled(gr))
+        return;
+
+    int edge_count = graph_num_edges(gr);
+    Edge **edges = graph_get_edges(gr);
+    if (!edges)
+        return;
+
+    for (int i = 0; i < edge_count; i++) {
+        if (edges[i]) {
+            free(edges[i]->label);
+            free(edges[i]);
+        }
+    }
+    free(edges);
 }
 
 /**
- * @brief Carica il grafo dal file CSV italian_dist_graph.csv.
- * @param filename Nome del file CSV.
- * @return Puntatore al grafo caricato, NULL in caso di errore.
+ * @brief Frees all node keys stored in the graph.
+ * 
+ * @param gr Graph instance.
  */
-Graph *load_graph_from_csv(const char *filename) {
-    FILE *file = fopen(filename, "r");
-    if (!file) {
-        fprintf(stderr, "Errore: impossibile aprire il file %s\n", filename);
+static void free_graph_nodes(Graph gr) {
+    if (!gr)
+        return;
+
+    int node_count = graph_num_nodes(gr);
+    void **nodes = graph_get_nodes(gr);
+    if (!nodes)
+        return;
+
+    for (int i = 0; i < node_count; i++) {
+        free(nodes[i]);
+    }
+    free(nodes);
+}
+
+/**
+ * @brief Releases all graph-related resources allocated by the program.
+ * 
+ * @param gr Graph instance.
+ */
+static void cleanup_graph(Graph gr) {
+    free_graph_labels(gr);
+    free_graph_nodes(gr);
+    graph_free(gr);
+}
+
+/**
+ * @brief Trims leading and trailing whitespace in place.
+ * 
+ * @param str Mutable string buffer to trim.
+ * @return Pointer to the trimmed string inside the original buffer.
+ */
+static char *trim_spaces(char *str) {
+    char *end;
+
+    while (*str && isspace((unsigned char)*str)) {
+        str++;
+    }
+
+    if (*str == '\0')
+        return str;
+
+    end = str + strlen(str) - 1;
+    while (end > str && isspace((unsigned char)*end)) {
+        *end = '\0';
+        end--;
+    }
+
+    return str;
+}
+
+/**
+ * @brief Duplicates a string using heap allocation.
+ * 
+ * @param src Source string.
+ * @return Newly allocated copy, or NULL on allocation failure.
+ */
+static char *dup_string(const char *src) {
+    size_t len = strlen(src) + 1;
+    char *out = (char *)malloc(len);
+    if (!out)
+        return NULL;
+    memcpy(out, src, len);
+    return out;
+}
+
+/**
+ * @brief Fetches an existing node pointer or adds a new node copy.
+ * 
+ * The function keeps a local map from string content to the allocated node key.
+ * 
+ * @param map Hash table that maps node keys to themselves.
+ * @param gr Graph to update.
+ * @param name Node name (string content).
+ * @return Pointer to the node key stored in the graph, or NULL on failure.
+ */
+static void *get_or_add_node(HashTable *map, Graph gr, const char *name) {
+    void *existing = hash_table_get(map, name);
+    if (existing)
+        return existing;
+
+    char *node_copy = dup_string(name);
+    if (!node_copy)
+        return NULL;
+
+    if (!graph_add_node(gr, node_copy)) {
+        free(node_copy);
         return NULL;
     }
-    
-    /* Crea grafo non diretto ed etichettato (distanze) */
-    Graph *graph = graph_create(1, 0, compare_cities, hash_city);
-    if (!graph) {
+
+    hash_table_put(map, node_copy, node_copy);
+    return node_copy;
+}
+
+int parse_graph_csv(const char *path, Graph gr) {
+    if (!path || !gr)
+        return 0;
+
+    FILE *file = fopen(path, "r");
+    if (!file)
+        return 0;
+
+    HashTable *node_map = hash_table_create(compare_str, hash_str);
+    if (!node_map) {
         fclose(file);
+        return 0;
+    }
+
+    char line[2048];
+    while (fgets(line, sizeof(line), file)) {
+        char *first_comma = strchr(line, ',');
+        if (!first_comma)
+            continue;
+        *first_comma = '\0';
+
+        char *second_comma = strchr(first_comma + 1, ',');
+        if (!second_comma)
+            continue;
+        *second_comma = '\0';
+
+        char *place1 = trim_spaces(line);
+        char *place2 = trim_spaces(first_comma + 1);
+        char *dist_str = trim_spaces(second_comma + 1);
+
+        if (*place1 == '\0' || *place2 == '\0' || *dist_str == '\0') {
+            continue;
+        }
+
+        void *node1_ptr = get_or_add_node(node_map, gr, place1);
+        if (!node1_ptr) {
+            hash_table_free(node_map);
+            fclose(file);
+            return 0;
+        }
+
+        void *node2_ptr = get_or_add_node(node_map, gr, place2);
+        if (!node2_ptr) {
+            hash_table_free(node_map);
+            fclose(file);
+            return 0;
+        }
+
+        float *dist_label = NULL;
+        int edge_exists = 0;
+        float *old_label = NULL;
+
+        if (graph_is_labelled(gr)) {
+            char *end_ptr = NULL;
+            float dist = strtof(dist_str, &end_ptr);
+            if (end_ptr == dist_str) {
+                continue;
+            }
+
+            edge_exists = graph_contains_edge(gr, node1_ptr, node2_ptr);
+            if (edge_exists) {
+                old_label = (float *)graph_get_label(gr, node1_ptr, node2_ptr);
+            }
+
+            dist_label = (float *)malloc(sizeof(float));
+            if (!dist_label) {
+                hash_table_free(node_map);
+                fclose(file);
+                return 0;
+            }
+            *dist_label = dist;
+        }
+
+        if (edge_exists) {
+            graph_add_edge(gr, node1_ptr, node2_ptr, dist_label);
+        } else if (!graph_add_edge(gr, node1_ptr, node2_ptr, dist_label)) {
+            free(dist_label);
+            hash_table_free(node_map);
+            fclose(file);
+            return 0;
+        }
+    }
+
+    fclose(file);
+    hash_table_free(node_map);
+    return 1;
+}
+
+/**
+ * @brief Loads a labelled undirected graph from a CSV file.
+ * 
+ * @param csv_path Path to the CSV file.
+ * @return Graph instance on success, NULL on failure.
+ */
+static Graph load_graph_from_csv(const char *csv_path) {
+    Graph gr = graph_create(1, 0, compare_str, hash_str);
+    if (!gr)
+        return NULL;
+
+    if (!parse_graph_csv(csv_path, gr)) {
+        cleanup_graph(gr);
         return NULL;
     }
-    
-    char line[1024];
-    int line_num = 0;
-    
-    while (fgets(line, sizeof(line), file)) {
-        line_num++;
-        
-        /* Rimuovi newline */
-        line[strcspn(line, "\r\n")] = '\0';
-        
-        /* Parsing: place1,place2,distance */
-        char place1[256], place2[256];
-        float distance;
-        
-        /* Trova le virgole */
-        char *comma1 = strchr(line, ',');
-        if (!comma1) continue;
-        
-        char *comma2 = strchr(comma1 + 1, ',');
-        if (!comma2) continue;
-        
-        /* Estrai place1 */
-        size_t len1 = comma1 - line;
-        if (len1 >= sizeof(place1)) continue;
-        strncpy(place1, line, len1);
-        place1[len1] = '\0';
-        
-        /* Estrai place2 */
-        size_t len2 = comma2 - (comma1 + 1);
-        if (len2 >= sizeof(place2)) continue;
-        strncpy(place2, comma1 + 1, len2);
-        place2[len2] = '\0';
-        
-        /* Estrai distance */
-        distance = atof(comma2 + 1);
-        
-        /* Aggiungi nodi (se non esistono) */
-        if (!graph_contains_node(graph, place1)) {
-            char *city1 = strdup_custom(place1);
-            graph_add_node(graph, city1);
-        }
-        
-        if (!graph_contains_node(graph, place2)) {
-            char *city2 = strdup_custom(place2);
-            graph_add_node(graph, city2);
-        }
-        
-        /* Aggiungi arco (non diretto, quindi solo una volta) */
-        /* L'etichetta è la distanza (convertiamo in stringa per semplicità) */
-        char *dist_label = (char *)malloc(32);
-        snprintf(dist_label, 32, "%.2f", distance);
-        
-        graph_add_edge(graph, place1, place2, dist_label);
-    }
-    
-    fclose(file);
-    printf("Grafo caricato: %d nodi, %d archi\n", 
-           graph_num_nodes(graph), graph_num_edges(graph));
-    
-    return graph;
+
+    return gr;
 }
 
 /**
- * @brief Salva l'ordine di visita BFS su file.
- * @param filename Nome del file di output.
- * @param visit_order Array dei nodi visitati (terminato da NULL).
- * @return 0 in caso di successo, -1 in caso di errore.
+ * @brief Runs BFS starting from the given node name.
+ * 
+ * @param gr Graph instance.
+ * @param start_node_name Name of the starting node.
+ * @return NULL-terminated array of visited nodes, or NULL on failure.
  */
-int save_visit_order(const char *filename, void **visit_order) {
-    FILE *file = fopen(filename, "w");
-    if (!file) {
-        fprintf(stderr, "Errore: impossibile creare il file %s\n", filename);
-        return -1;
-    }
-    
-    int count = 0;
+static void **run_bfs(Graph gr, const char *start_node_name) {
+    if (!graph_contains_node(gr, (void *)start_node_name))
+        return NULL;
+
+    return breadth_first_visit(gr, (void *)start_node_name, compare_str, hash_str);
+}
+
+/**
+ * @brief Writes the BFS visit order to an output text file.
+ * 
+ * @param output_path Destination file path.
+ * @param visit_order NULL-terminated array of visited nodes.
+ * @return 1 on success, 0 on failure.
+ */
+static int write_visit_order(const char *output_path, void **visit_order) {
+    FILE *out = fopen(output_path, "w");
+    if (!out)
+        return 0;
+
     for (int i = 0; visit_order[i] != NULL; i++) {
-        fprintf(file, "%s\n", (char *)visit_order[i]);
-        count++;
+        fprintf(out, "%s\n", (char *)visit_order[i]);
     }
-    
-    fclose(file);
-    printf("Visita BFS completata: %d località visitate\n", count);
-    printf("Risultati salvati in: %s\n", filename);
-    
-    return 0;
+
+    fclose(out);
+    return 1;
 }
 
 /**
- * @brief Programma principale per l'esercizio 4.
+ * @brief Checks if input and output paths refer to the same file.
+ * 
+ * @param path1 First path.
+ * @param path2 Second path.
+ * @return 1 if they refer to the same file, 0 otherwise.
  */
-int main(int argc, char *argv[]) {
+static int are_files_same(const char *path1, const char *path2) {
+    struct stat stat1, stat2;
+    if (stat(path1, &stat1) < 0 || stat(path2, &stat2) < 0) {
+        return 0;
+    }
+    return (stat1.st_dev == stat2.st_dev) && (stat1.st_ino == stat2.st_ino);
+}
+
+/**
+ * @brief Parses command line arguments.
+ * 
+ * @param argc Argument count.
+ * @param argv Argument vector.
+ * @param csv_path Pointer to store input CSV path.
+ * @param start_node_name Pointer to store start node name.
+ * @param output_path Pointer to store output path.
+ * @return 1 on success, 0 on failure.
+ */
+static int parse_arguments(int argc, char *argv[], const char **csv_path,
+                          const char **start_node_name,
+                          const char **output_path) {
     if (argc != 4) {
-        fprintf(stderr, "Uso: %s <input_csv> <città_partenza> <output_file>\n", argv[0]);
-        fprintf(stderr, "Esempio: %s italian_dist_graph.csv Torino output.txt\n", argv[0]);
+        fprintf(stderr,
+                "Usage: %s <csv_file> <start_city> <output_file>\n",
+                argv[0]);
+        return 0;
+    }
+
+    *csv_path = argv[1];
+    *start_node_name = argv[2];
+    *output_path = argv[3];
+    return 1;
+}
+
+int main(int argc, char *argv[]) {
+    const char *csv_path = NULL;
+    const char *start_node_name = NULL;
+    const char *output_path = NULL;
+
+    if (!parse_arguments(argc, argv, &csv_path, &start_node_name, &output_path)) {
         return 1;
     }
-    
-    const char *csv_file = argv[1];
-    const char *start_city = argv[2];
-    const char *output_file = argv[3];
-    
-    printf("=== Esercizio 4: Grafo e BFS ===\n");
-    printf("File CSV: %s\n", csv_file);
-    printf("Città di partenza: %s\n", start_city);
-    printf("File di output: %s\n\n", output_file);
-    
-    /* Carica il grafo dal CSV */
-    Graph *graph = load_graph_from_csv(csv_file);
-    if (!graph) {
+
+    if (are_files_same(csv_path, output_path)) {
+        fprintf(stderr,
+                "Error: Input file and output file cannot be the same file!\n");
         return 1;
     }
-    
-    /* Verifica che la città di partenza esista */
-    if (!graph_contains_node(graph, start_city)) {
-        fprintf(stderr, "Errore: la città '%s' non è presente nel grafo\n", start_city);
-        graph_free(graph);
+
+    Graph gr = load_graph_from_csv(csv_path);
+    if (!gr) {
+        fprintf(stderr, "Error: could not parse CSV file or create graph\n");
         return 1;
     }
-    
-    /* Esegui la visita BFS */
-    printf("Esecuzione BFS da '%s'...\n", start_city);
-    void **visit_order = breadth_first_visit(graph, (void *)start_city, 
-                                             compare_cities, hash_city);
-    
+
+    void **visit_order = run_bfs(gr, start_node_name);
     if (!visit_order) {
-        fprintf(stderr, "Errore durante la visita BFS\n");
-        graph_free(graph);
+        fprintf(stderr, "Error: start node '%s' not found or BFS failed\n",
+                start_node_name);
+        cleanup_graph(gr);
         return 1;
     }
-    
-    /* Salva i risultati */
-    if (save_visit_order(output_file, visit_order) != 0) {
+
+    if (!write_visit_order(output_path, visit_order)) {
+        fprintf(stderr, "Error: could not open output file %s\n", output_path);
         free(visit_order);
-        graph_free(graph);
+        cleanup_graph(gr);
         return 1;
     }
-    
-    /* Libera la memoria */
+
+    fprintf(stdout, "Result written to output file: %s\n", output_path);
+
     free(visit_order);
-    graph_free(graph);
-    
-    printf("\nEsecuzione completata con successo!\n");
+    cleanup_graph(gr);
     return 0;
 }
