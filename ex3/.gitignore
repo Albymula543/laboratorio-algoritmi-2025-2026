@@ -18,3 +18,7 @@ data/output.csv
 
 # macOS
 .DS_Store
+
+# Test outputs
+test_results.txt
+valgrind.log
