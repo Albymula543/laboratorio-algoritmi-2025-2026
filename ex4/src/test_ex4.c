@@ -4,36 +4,36 @@
 #include <string.h>
 
 /**
- * @brief Unity setup hook.
+ * @brief Hook di setup per Unity.
  */
 void setUp(void) {}
 
 /**
- * @brief Unity teardown hook.
+ * @brief Hook di teardown per Unity.
  */
 void tearDown(void) {}
 
-/* --- TEST UTILITIES --- */
+/* --- UTILITÀ PER I TEST --- */
 
-#define FAIL(msg) do { fprintf(stderr, "Test failed: %s (line %d)\n", msg, __LINE__); return 0; } while(0)
+#define FAIL(msg) do { fprintf(stderr, "Test fallito: %s (riga %d)\n", msg, __LINE__); return 0; } while(0)
 #define CHECK(cond, msg) do { if(!(cond)) FAIL(msg); } while(0)
 
-/* Helper functions for string keys */
+/* Funzioni helper per chiavi stringa */
 
 /**
- * @brief Compare two strings.
- * @param a First string.
- * @param b Second string.
- * @return Result of strcmp.
+ * @brief Confronta due stringhe.
+ * @param a Prima stringa.
+ * @param b Seconda stringa.
+ * @return Risultato di strcmp.
  */
 int cmpstr(const void *a, const void *b) {
     return strcmp((const char *)a, (const char *)b);
 }
 
 /**
- * @brief Hash a string using djb2.
- * @param a String pointer.
- * @return Hash value.
+ * @brief Calcola l'hash di una stringa usando djb2.
+ * @param a Puntatore alla stringa.
+ * @return Valore hash.
  */
 unsigned long hashstr(const void *a) {
     const char *str = (const char *)a;
@@ -44,135 +44,135 @@ unsigned long hashstr(const void *a) {
     return hash;
 }
 
-/* --- TESTS --- */
+/* --- TEST --- */
 
 /**
- * TEST 1: DIRECTED GRAPH
- * @brief Test directed graph edge behavior.
- * @return 1 on success, 0 on failure.
+ * TEST 1: GRAFO DIRETTO
+ * @brief Testa il comportamento degli archi in un grafo diretto.
+ * @return 1 in caso di successo, 0 in caso di fallimento.
  */
 int test_directed() {
-    /* Create directed, labelled graph */
+    /* Crea un grafo diretto ed etichettato */
     Graph *g = graph_create(1, 1, cmpstr, hashstr);
     
     graph_add_node(g, "A");
     graph_add_node(g, "B");
     
-    /* Add only A -> B */
-    graph_add_edge(g, "A", "B", "label");
+    /* Aggiungi solo A -> B */
+    graph_add_edge(g, "A", "B", "etichetta");
     
-    /* Checks */
-    CHECK(graph_contains_edge(g, "A", "B") == 1, "Edge A->B must exist");
+    /* Verifiche */
+    CHECK(graph_contains_edge(g, "A", "B") == 1, "L'arco A->B deve esistere");
     
-    /* In a directed graph, B->A must not exist automatically */
-    CHECK(graph_contains_edge(g, "B", "A") == 0, "Edge B->A must not exist in a directed graph");
+    /* In un grafo diretto, B->A non deve esistere automaticamente */
+    CHECK(graph_contains_edge(g, "B", "A") == 0, "L'arco B->A non deve esistere in un grafo diretto");
     
     graph_free(g);
     return 1;
 }
 
 /**
- * TEST 2: UNDIRECTED GRAPH
- * @brief Test undirected graph edge behavior.
- * @return 1 on success, 0 on failure.
+ * TEST 2: GRAFO NON DIRETTO
+ * @brief Testa il comportamento degli archi in un grafo non diretto.
+ * @return 1 in caso di successo, 0 in caso di fallimento.
  */
 int test_undirected() {
-    /* Create undirected, labelled graph */
+    /* Crea un grafo non diretto ed etichettato */
     Graph *g = graph_create(1, 0, cmpstr, hashstr);
     
     graph_add_node(g, "X");
     graph_add_node(g, "Y");
     
-    /* Add connection X - Y */
+    /* Aggiungi connessione X - Y */
     graph_add_edge(g, "X", "Y", "strada");
     
-    /* Checks */
-    CHECK(graph_contains_edge(g, "X", "Y") == 1, "Edge X-Y must exist");
+    /* Verifiche */
+    CHECK(graph_contains_edge(g, "X", "Y") == 1, "L'arco X-Y deve esistere");
     
-    /* In an undirected graph, the reverse edge must exist or be implicit */
-    CHECK(graph_contains_edge(g, "Y", "X") == 1, "Edge Y-X must exist automatically");
+    /* In un grafo non diretto, l'arco inverso deve esistere o essere implicito */
+    CHECK(graph_contains_edge(g, "Y", "X") == 1, "L'arco Y-X deve esistere automaticamente");
     
     graph_free(g);
     return 1;
 }
 
 /**
- * TEST 3: LABELS (Weighted/Labeled)
- * @brief Test label storage and retrieval.
- * @return 1 on success, 0 on failure.
+ * TEST 3: ETICHETTE (Pesato/Etichettato)
+ * @brief Testa la memorizzazione e il recupero delle etichette.
+ * @return 1 in caso di successo, 0 in caso di fallimento.
  */
 int test_labels() {
-    /* Create directed, labelled graph */
+    /* Crea un grafo diretto ed etichettato */
     Graph *g = graph_create(1, 1, cmpstr, hashstr);
     
     graph_add_node(g, "Roma");
     graph_add_node(g, "Napoli");
     
-    /* Add edge with a specific label */
+    /* Aggiungi arco con un'etichetta specifica */
     char *dist = "200km";
     graph_add_edge(g, "Roma", "Napoli", dist);
     
-    /* Fetch label */
+    /* Recupera l'etichetta */
     void *label = graph_get_label(g, "Roma", "Napoli");
-    CHECK(label != NULL, "Label must not be NULL");
-    CHECK(strcmp((char *)label, "200km") == 0, "Label must match '200km'");
+    CHECK(label != NULL, "L'etichetta non deve essere NULL");
+    CHECK(strcmp((char *)label, "200km") == 0, "L'etichetta deve corrispondere a '200km'");
     
     graph_free(g);
     return 1;
 }
 
 /**
- * TEST 4: EDGE CASES (Unlabeled + Self-loops)
- * @brief Test self-loops and null label handling.
- * @return 1 on success, 0 on failure.
+ * TEST 4: CASI LIMITE (Non etichettato + Self-loop)
+ * @brief Testa i self-loop e la gestione delle etichette NULL.
+ * @return 1 in caso di successo, 0 in caso di fallimento.
  */
 int test_edge_cases() {
-    /* Create directed, UNLABELLED graph */
+    /* Crea un grafo diretto e NON etichettato */
     Graph *g = graph_create(0, 1, cmpstr, hashstr);
     
     graph_add_node(g, "Me");
     
-    /* 1. NULL label (unlabelled graph) */
-    /* The library must accept NULL when the graph is unlabelled */
+    /* 1. Etichetta NULL (grafo non etichettato) */
+    /* La libreria deve accettare NULL quando il grafo non è etichettato */
     graph_add_edge(g, "Me", "Me", NULL);
-    CHECK(graph_contains_edge(g, "Me", "Me") == 1, "Self-loops must be supported");
+    CHECK(graph_contains_edge(g, "Me", "Me") == 1, "I self-loop devono essere supportati");
     
     void *label = graph_get_label(g, "Me", "Me");
-    CHECK(label == NULL, "Label must be NULL in an unlabelled graph");
+    CHECK(label == NULL, "L'etichetta deve essere NULL in un grafo non etichettato");
     
     graph_free(g);
     return 1;
 }
 
 /**
- * TEST 5: NULL LABELS UNLABELLED (Extra)
- * @brief Test label constraints for labelled/unlabelled graphs.
- * @return 1 on success, 0 on failure.
+ * TEST 5: ETICHETTE NULL E NON ETICHETTATI (Extra)
+ * @brief Testa i vincoli sulle etichette per grafi etichettati/non etichettati.
+ * @return 1 in caso di successo, 0 in caso di fallimento.
  */
 int test_null_labels_check() {
-    /* Case A: labelled graph - NULL label forbidden */
+    /* Caso A: grafo etichettato - etichetta NULL vietata */
     Graph *g_lab = graph_create(1, 1, cmpstr, hashstr);
     graph_add_node(g_lab, "A");
     graph_add_node(g_lab, "B");
     
-    /* In a labelled graph, inserting a NULL label should fail (return 0) */
+    /* In un grafo etichettato, inserire un'etichetta NULL deve fallire (return 0) */
     int res = graph_add_edge(g_lab, "A", "B", NULL);
-    CHECK(res == 0, "Inserting NULL label in a labelled graph must fail");
-    CHECK(graph_contains_edge(g_lab, "A", "B") == 0, "The edge must not be added");
+    CHECK(res == 0, "Inserire un'etichetta NULL in un grafo etichettato deve fallire");
+    CHECK(graph_contains_edge(g_lab, "A", "B") == 0, "L'arco non deve essere aggiunto");
     
     graph_free(g_lab);
     
-    /* Case B: unlabelled graph - non-NULL label ignored or stored as NULL */
+    /* Caso B: grafo non etichettato - etichetta non-NULL ignorata o memorizzata come NULL */
     Graph *g_unlab = graph_create(0, 1, cmpstr, hashstr);
     graph_add_node(g_unlab, "X");
     graph_add_node(g_unlab, "Y");
     
-    /* Pass a fake label string, should be forced to NULL */
-    graph_add_edge(g_unlab, "X", "Y", "Something");
-    CHECK(graph_contains_edge(g_unlab, "X", "Y") == 1, "The edge must be added");
+    /* Passa una stringa fittizia come etichetta, deve essere forzata a NULL */
+    graph_add_edge(g_unlab, "X", "Y", "Qualcosa");
+    CHECK(graph_contains_edge(g_unlab, "X", "Y") == 1, "L'arco deve essere aggiunto");
     
     void *lbl = graph_get_label(g_unlab, "X", "Y");
-    CHECK(lbl == NULL, "Label must be NULL for unlabelled graphs even if a non-null value is provided");
+    CHECK(lbl == NULL, "L'etichetta deve essere NULL per grafi non etichettati anche se viene fornito un valore non-null");
     
     graph_free(g_unlab);
     return 1;
@@ -208,7 +208,7 @@ int test_removal() {
     /* A->B deve essere rimosso (uscente da A) */
     CHECK(graph_contains_edge(g, "A", "B") == 0, "L'arco A->B deve essere rimosso con B");
     
-    /* B->C deve essere rimosso (uscente da B) 
+    /* B->C deve essere rimosso (uscente da B)
        Non possiamo verificare graph_contains_edge(B, C) direttamente perché B non esiste più.
        Verifichiamo invece il conteggio degli archi. */
     CHECK(graph_num_edges(g) == 0, "Tutti gli archi incidenti su B devono essere rimossi");
@@ -217,14 +217,13 @@ int test_removal() {
     return 1;
 }
 
-
 /**
- * TEST 7: NEIGHBOURS + COUNTS
- * @brief Test neighbour retrieval and counts.
- * @return 1 on success, 0 on failure.
+ * TEST 7: VICINI + CONTEGGI
+ * @brief Testa il recupero dei vicini e i conteggi.
+ * @return 1 in caso di successo, 0 in caso di fallimento.
  */
 int test_neighbours() {
-    Graph *g = graph_create(1, 0, cmpstr, hashstr); /* Undirected */
+    Graph *g = graph_create(1, 0, cmpstr, hashstr); /* Non diretto */
     
     graph_add_node(g, "N1");
     graph_add_node(g, "N2");
@@ -233,70 +232,68 @@ int test_neighbours() {
     graph_add_edge(g, "N1", "N2", "L");
     graph_add_edge(g, "N1", "N3", "L");
     
-    CHECK(graph_num_nodes(g) == 3, "Node count is correct");
+    CHECK(graph_num_nodes(g) == 3, "Il conteggio dei nodi è corretto");
     
-    /* Undirected: N1-N2, N1-N3 => Edge count? 
-       Usually undirected edges count as 1 per pair, but implementation uses 
-       directed edges (2)? Let's check graph_num_edges() implementation or assumptions.
-       
-       The requirement says: "For undirected graphs, this counts the unique connections."
-       My implementation increments num_edges once per add_edge() call even if undirected
-       (it adds two entries but increments once). */
-    CHECK(graph_num_edges(g) == 2, "Edge count (unique connections) is correct");
+    /* Non diretto: N1-N2, N1-N3 => Conteggio archi?
+       Solitamente gli archi non diretti contano come 1 per coppia, ma l'implementazione usa
+       archi diretti (2)? Verifichiamo l'implementazione di graph_num_edges() o le assunzioni.
+       Il requisito dice: "Per grafi non diretti, questo conta le connessioni uniche."
+       La mia implementazione incrementa num_edges una volta per chiamata add_edge() anche se non diretto
+       (aggiunge due entry ma incrementa una volta sola). */
+    CHECK(graph_num_edges(g) == 2, "Il conteggio degli archi (connessioni uniche) è corretto");
     
-    /* Neighbours of N1: {N2, N3} */
+    /* Vicini di N1: {N2, N3} */
     int deg = graph_num_neighbours(g, "N1");
-    CHECK(deg == 2, "Degree of N1 is correct");
+    CHECK(deg == 2, "Il grado di N1 è corretto");
     
     void **neighs = graph_get_neighbours(g, "N1");
-    CHECK(neighs != NULL, "Neighbours list must not be NULL");
+    CHECK(neighs != NULL, "La lista dei vicini non deve essere NULL");
     
-    /* Verify content (order not guaranteed) */
+    /* Verifica il contenuto (l'ordine non è garantito) */
     int found2 = 0, found3 = 0;
     for (int i = 0; i < deg; i++) {
         if (strcmp((char *)neighs[i], "N2") == 0) found2 = 1;
         if (strcmp((char *)neighs[i], "N3") == 0) found3 = 1;
     }
-    free(neighs); /* Caller must free */
+    free(neighs); /* Il chiamante deve liberare la memoria */
     
-    CHECK(found2 && found3, "All expected neighbours found");
+    CHECK(found2 && found3, "Tutti i vicini attesi devono essere trovati");
     
-    /* Neighbours of N2: {N1} (undirected) */
-    CHECK(graph_num_neighbours(g, "N2") == 1, "Degree of N2 is correct (undirected)");
+    /* Vicini di N2: {N1} (non diretto) */
+    CHECK(graph_num_neighbours(g, "N2") == 1, "Il grado di N2 è corretto (non diretto)");
     
     graph_free(g);
     return 1;
 }
 
 /**
- * TEST 8: ADD NODE
- * @brief Test node addition and duplicate prevention.
- * @return 1 on success, 0 on failure.
+ * TEST 8: AGGIUNTA NODO
+ * @brief Testa l'aggiunta di nodi e la prevenzione di duplicati.
+ * @return 1 in caso di successo, 0 in caso di fallimento.
  */
 int test_add_node() {
     Graph *g = graph_create(0, 1, cmpstr, hashstr);
     
-    // Add first node
-    CHECK(graph_add_node(g, "A") == 1, "First node addition must succeed");
-    CHECK(graph_contains_node(g, "A") == 1, "Node A must exist");
-    CHECK(graph_num_nodes(g) == 1, "Node count must be 1");
+    /* Aggiungi primo nodo */
+    CHECK(graph_add_node(g, "A") == 1, "La prima aggiunta di nodo deve avere successo");
+    CHECK(graph_contains_node(g, "A") == 1, "Il nodo A deve esistere");
+    CHECK(graph_num_nodes(g) == 1, "Il conteggio dei nodi deve essere 1");
     
-    // Try to add duplicate
-    CHECK(graph_add_node(g, "A") == 0, "Duplicate node addition must fail");
-    CHECK(graph_num_nodes(g) == 1, "Node count must still be 1");
+    /* Prova ad aggiungere duplicato */
+    CHECK(graph_add_node(g, "A") == 0, "L'aggiunta di nodo duplicato deve fallire");
+    CHECK(graph_num_nodes(g) == 1, "Il conteggio dei nodi deve rimanere 1");
     
-    // Add another node
-    CHECK(graph_add_node(g, "B") == 1, "Second node addition must succeed");
-    CHECK(graph_num_nodes(g) == 2, "Node count must be 2");
+    /* Aggiungi un altro nodo */
+    CHECK(graph_add_node(g, "B") == 1, "La seconda aggiunta di nodo deve avere successo");
+    CHECK(graph_num_nodes(g) == 2, "Il conteggio dei nodi deve essere 2");
     
     graph_free(g);
     return 1;
 }
 
-
 /**
- * @brief Run the graph test suite.
- * @return 0 on success, non-zero on failure.
+ * @brief Esegue la suite di test per il grafo.
+ * @return 0 in caso di successo, non-zero in caso di fallimento.
  */
 int main() {
     if (!test_directed()) return -1;
@@ -306,7 +303,8 @@ int main() {
     if (!test_null_labels_check()) return -1;
     if (!test_removal()) return -1;
     if (!test_neighbours()) return -1;
+    if (!test_add_node()) return -1;  
     
-    printf("All tests passed!\n");
+    printf("Tutti i test sono passati!\n");
     return 0;
 }
