@@ -9,7 +9,7 @@
 
 /**
  * @brief Compares two C strings.
- * 
+ *
  * @param a Pointer to the first string.
  * @param b Pointer to the second string.
  * @return strcmp-style comparison result.
@@ -20,7 +20,7 @@ static int compare_str(const void *a, const void *b) {
 
 /**
  * @brief Computes a djb2 hash for a C string.
- * 
+ *
  * @param a Pointer to the string.
  * @return Hash value.
  */
@@ -36,7 +36,7 @@ static unsigned long hash_str(const void *a) {
 
 /**
  * @brief Frees edge labels allocated for a labelled graph.
- * 
+ *
  * @param gr Graph instance.
  */
 static void free_graph_labels(Graph gr) {
@@ -58,39 +58,41 @@ static void free_graph_labels(Graph gr) {
 }
 
 /**
- * @brief Frees all node keys stored in the graph.
- * 
- * @param gr Graph instance.
- */
-static void free_graph_nodes(Graph gr) {
-    if (!gr)
-        return;
-
-    int node_count = graph_num_nodes(gr);
-    void **nodes = graph_get_nodes(gr);
-    if (!nodes)
-        return;
-
-    for (int i = 0; i < node_count; i++) {
-        free(nodes[i]);
-    }
-    free(nodes);
-}
-
-/**
  * @brief Releases all graph-related resources allocated by the program.
- * 
+ *
+ * The correct order is:
+ * 1. Save the node list BEFORE destroying the graph (we need graph_get_nodes).
+ * 2. Free edge labels BEFORE destroying the graph (we need graph_get_edges).
+ * 3. Call graph_free to destroy the internal graph structure.
+ * 4. Free the node strings using the list saved in step 1.
+ *
  * @param gr Graph instance.
  */
 static void cleanup_graph(Graph gr) {
+    if (!gr) return;
+
+    /* Step 1: Save node list before the graph is destroyed */
+    int node_count = graph_num_nodes(gr);
+    void **nodes = graph_get_nodes(gr);
+
+    /* Step 2: Free edge labels before the graph is destroyed */
     free_graph_labels(gr);
-    free_graph_nodes(gr);
+
+    /* Step 3: Destroy internal graph structure (hash tables, adj lists, struct) */
     graph_free(gr);
+
+    /* Step 4: Now safely free the node strings */
+    if (nodes) {
+        for (int i = 0; i < node_count; i++) {
+            free(nodes[i]);
+        }
+        free(nodes);
+    }
 }
 
 /**
  * @brief Trims leading and trailing whitespace in place.
- * 
+ *
  * @param str Mutable string buffer to trim.
  * @return Pointer to the trimmed string inside the original buffer.
  */
@@ -115,7 +117,7 @@ static char *trim_spaces(char *str) {
 
 /**
  * @brief Duplicates a string using heap allocation.
- * 
+ *
  * @param src Source string.
  * @return Newly allocated copy, or NULL on allocation failure.
  */
@@ -130,9 +132,9 @@ static char *dup_string(const char *src) {
 
 /**
  * @brief Fetches an existing node pointer or adds a new node copy.
- * 
+ *
  * The function keeps a local map from string content to the allocated node key.
- * 
+ *
  * @param map Hash table that maps node keys to themselves.
  * @param gr Graph to update.
  * @param name Node name (string content).
@@ -204,10 +206,6 @@ int parse_graph_csv(const char *path, Graph gr) {
             return 0;
         }
 
-        float *dist_label = NULL;
-        int edge_exists = 0;
-        float *old_label = NULL;
-
         if (graph_is_labelled(gr)) {
             char *end_ptr = NULL;
             float dist = strtof(dist_str, &end_ptr);
@@ -215,27 +213,28 @@ int parse_graph_csv(const char *path, Graph gr) {
                 continue;
             }
 
-            edge_exists = graph_contains_edge(gr, node1_ptr, node2_ptr);
-            if (edge_exists) {
-                old_label = (float *)graph_get_label(gr, node1_ptr, node2_ptr);
+            /* If edge already exists, skip it to avoid duplicate/leak */
+            if (graph_contains_edge(gr, node1_ptr, node2_ptr)) {
+                continue;
             }
 
-            dist_label = (float *)malloc(sizeof(float));
+            /* Allocate label only for new edges */
+            float *dist_label = (float *)malloc(sizeof(float));
             if (!dist_label) {
                 hash_table_free(node_map);
                 fclose(file);
                 return 0;
             }
             *dist_label = dist;
-        }
 
-        if (edge_exists) {
-            graph_add_edge(gr, node1_ptr, node2_ptr, dist_label);
-        } else if (!graph_add_edge(gr, node1_ptr, node2_ptr, dist_label)) {
-            free(dist_label);
-            hash_table_free(node_map);
-            fclose(file);
-            return 0;
+            if (!graph_add_edge(gr, node1_ptr, node2_ptr, dist_label)) {
+                free(dist_label);
+                hash_table_free(node_map);
+                fclose(file);
+                return 0;
+            }
+        } else {
+            graph_add_edge(gr, node1_ptr, node2_ptr, NULL);
         }
     }
 
@@ -246,7 +245,7 @@ int parse_graph_csv(const char *path, Graph gr) {
 
 /**
  * @brief Loads a labelled undirected graph from a CSV file.
- * 
+ *
  * @param csv_path Path to the CSV file.
  * @return Graph instance on success, NULL on failure.
  */
@@ -265,7 +264,7 @@ static Graph load_graph_from_csv(const char *csv_path) {
 
 /**
  * @brief Runs BFS starting from the given node name.
- * 
+ *
  * @param gr Graph instance.
  * @param start_node_name Name of the starting node.
  * @return NULL-terminated array of visited nodes, or NULL on failure.
@@ -279,7 +278,7 @@ static void **run_bfs(Graph gr, const char *start_node_name) {
 
 /**
  * @brief Writes the BFS visit order to an output text file.
- * 
+ *
  * @param output_path Destination file path.
  * @param visit_order NULL-terminated array of visited nodes.
  * @return 1 on success, 0 on failure.
@@ -299,7 +298,7 @@ static int write_visit_order(const char *output_path, void **visit_order) {
 
 /**
  * @brief Checks if input and output paths refer to the same file.
- * 
+ *
  * @param path1 First path.
  * @param path2 Second path.
  * @return 1 if they refer to the same file, 0 otherwise.
@@ -314,7 +313,7 @@ static int are_files_same(const char *path1, const char *path2) {
 
 /**
  * @brief Parses command line arguments.
- * 
+ *
  * @param argc Argument count.
  * @param argv Argument vector.
  * @param csv_path Pointer to store input CSV path.
